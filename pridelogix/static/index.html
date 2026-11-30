@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Warehouse schedule | Pridelogix</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/calendar.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner"><span class="brand">PRIDELOGIX</span><span class="site">Warehouse operations</span><a href="/docs">Booking API ↗</a></div>
+  </header>
+  <main>
+    <div class="title-row">
+      <div><h1>Warehouse schedule</h1><p>Dock and crew planning · Malaysia time</p></div>
+      <div class="policy"><label for="policy">Scheduling policy</label><select id="policy" aria-label="Scheduling policy"></select></div>
+    </div>
+    <p id="status" role="status" class="status" hidden></p>
+    <section class="calendar-shell" aria-label="Schedule calendar">
+      <header class="calendar-header">
+        <div class="calendar-nav">
+          <button id="prev" type="button" aria-label="Previous period">‹</button>
+          <button id="next" type="button" aria-label="Next period">›</button>
+          <button id="today" type="button">Today</button>
+          <input id="date" type="date" aria-label="Calendar date">
+        </div>
+        <div class="switcher" role="group" aria-label="Calendar view">
+          <button id="daily" type="button" aria-pressed="true">Daily</button>
+          <button id="weekly" type="button" aria-pressed="false">Weekly</button>
+        </div>
+      </header>
+      <div class="calendar-bar"><h2 id="period"></h2><span id="summary"></span></div>
+      <div id="calendar" aria-busy="true"></div>
+      <footer class="legend"><span class="inbound">Inbound unload</span><span class="outbound">Outbound load</span><span class="buffer">Buffer</span><span class="risk">At risk</span></footer>
+    </section>
+    <section id="deferred" class="reviews" hidden aria-labelledby="reviews-heading">
+      <h2 id="reviews-heading">Needs review</h2><ul id="review-list"></ul>
+    </section>
+  </main>
+</body>
+</html>
