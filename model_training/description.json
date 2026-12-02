@@ -506,8 +506,8 @@
       "wait_minutes_sd": "12463.90789",
       "urgent_scheduled_mean": "921.2",
       "urgent_scheduled_sd": "65.75485",
-      "policy_ms_per_decision_mean": "0.34667",
-      "policy_ms_per_decision_sd": "0.00903"
+      "policy_ms_per_decision_mean": "0.3494",
+      "policy_ms_per_decision_sd": "0.01044"
     },
     {
       "policy": "dqn",
@@ -525,8 +525,8 @@
       "wait_minutes_sd": "87440.37078",
       "urgent_scheduled_mean": "720.4",
       "urgent_scheduled_sd": "66.44772",
-      "policy_ms_per_decision_mean": "0.02829",
-      "policy_ms_per_decision_sd": "0.00011"
+      "policy_ms_per_decision_mean": "0.02841",
+      "policy_ms_per_decision_sd": "0.00046"
     },
     {
       "policy": "ppo",
@@ -544,8 +544,8 @@
       "wait_minutes_sd": "361482.02252",
       "urgent_scheduled_mean": "700.2",
       "urgent_scheduled_sd": "336.34016",
-      "policy_ms_per_decision_mean": "0.0422",
-      "policy_ms_per_decision_sd": "0.00059"
+      "policy_ms_per_decision_mean": "0.04226",
+      "policy_ms_per_decision_sd": "0.00036"
     },
     {
       "policy": "random",

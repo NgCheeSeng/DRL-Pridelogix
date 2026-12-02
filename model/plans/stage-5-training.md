@@ -22,16 +22,19 @@
 - `model_training/experiment.py` — PPO/DQN training, progress logging, validation and held-out evaluation.
 - `model_training/describe.py` and `description.json` — exported training and benchmark metadata.
 - `tests/test_learning.py` — Gymnasium contract and deterministic reset checks.
-- `model_training/results/multiyear/` — benchmark and validation CSVs.
+- `model_training/models/stage5/` — trained checkpoint copies, kept separately from the existing default models.
+- `model_training/results/multiyear/stage5-*.csv` — benchmark, training progress, and validation CSVs.
+- `model_training/description.json` — updated dashboard study summary.
 
 ## Test first and acceptance
 
-- [ ] Run `.venv/bin/python -m unittest discover -s tests -p test_learning.py -v` before training.
-- [ ] Train all five PPO seeds and all five DQN seeds using the default 100,352-decision budget in an isolated output path.
-- [ ] Evaluate all trained checkpoints on the independent validation stream and five matched held-out three-year streams against A* and random.
-- [ ] Verify no request is omitted from the benchmark totals and record mean cost, missed bookings, urgent jobs served, waiting, and policy decision time.
-- [ ] Refresh the exported description from the accepted results and rerun the complete test suite.
-- [ ] Record commands, output paths, benchmark values, and commit this stage.
+- [x] Run `.venv/bin/python -m unittest discover -s tests -p test_learning.py -v` before training — 1 test passed.
+- [x] Train all five PPO seeds and all five DQN seeds at 100,352 decisions in `model_training/results/training/stage5/`.
+- [x] Evaluate all trained checkpoints on the independent validation stream and five matched held-out three-year streams against A* and random.
+- [x] Verify no request is omitted from benchmark totals; record cost, service, urgency, wait and decision-time means in `model/plans/README.md`.
+- [x] Copy the ten trained checkpoints into `model_training/models/stage5/` and preserve the four result CSVs under distinct `stage5-` names.
+- [x] Refresh the exported description from the accepted results and run `.venv/bin/python -m unittest discover -s tests -v` — 21 tests passed.
+- [x] Record commands, outputs, benchmark values, and commit this stage.
 
 ## Review focus
 
