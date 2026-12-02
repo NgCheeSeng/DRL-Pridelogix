@@ -2,16 +2,17 @@ import json
 import re
 from pathlib import Path
 
-from .scheduler import FEATURE_VERSION, MAX_ACTIONS, OBSERVATION_SIZE
+from .scheduler import MAX_ACTIONS, OBSERVATION_SIZES
 
 
 MODEL_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}")
 
 
 class ModelPolicy:
-    def __init__(self, name, model):
+    def __init__(self, name, model, feature_version):
         self.name = name
         self.model = model
+        self.feature_version = feature_version
 
     def choose(self, observation):
         import numpy as np
@@ -37,18 +38,20 @@ def load_policy(root: Path, name: str) -> ModelPolicy | None:
         raise ValueError("Policy files must be inside the model directory")
     try:
         manifest = json.loads(manifest_path.read_text())
-        if not isinstance(manifest, dict) or manifest.get("feature_version") != FEATURE_VERSION:
+        version = manifest.get("feature_version") if isinstance(manifest, dict) else None
+        if type(version) is not int or version not in OBSERVATION_SIZES:
             raise ValueError("Incompatible feature version")
+        size = OBSERVATION_SIZES[version]
         from stable_baselines3 import DQN, PPO
 
         algorithm = {"dqn": DQN, "ppo": PPO}.get(manifest.get("algorithm"))
         if algorithm is None:
             raise ValueError("Use a PPO or DQN checkpoint")
         model = algorithm.load(archive_path, device="cpu", print_system_info=False)
-        if model.observation_space.shape != (OBSERVATION_SIZE,) or getattr(model.action_space, "n", 0) != MAX_ACTIONS:
+        if model.observation_space.shape != (size,) or getattr(model.action_space, "n", 0) != MAX_ACTIONS:
             raise ValueError("Checkpoint spaces do not match the scheduling engine")
-        policy = ModelPolicy(name, model)
-        if not 0 <= policy.choose([0.0] * OBSERVATION_SIZE) < MAX_ACTIONS:
+        policy = ModelPolicy(name, model, version)
+        if not 0 <= policy.choose([0.0] * size) < MAX_ACTIONS:
             raise ValueError("Checkpoint failed its inference check")
         return policy
     except Exception as error:

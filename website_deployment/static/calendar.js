@@ -36,9 +36,10 @@ function eventCard(event, compact = false) {
   const range = `${time(event.start)}–${time(event.end)}`;
   const detail = `${range} · ${event.direction === 'inbound' ? 'Unload' : 'Load'} ${event.vehicle}`;
   const prep = event.crew_start < event.start ? ` · Prep ${time(event.crew_start)}` : '';
-  card.title = `${label} (${event.booking_id}) · ${detail} · ${event.dock} / ${event.crew}${prep} · Arrival ${event.latest_eta} · Buffer to ${time(event.buffer_until)}${event.late ? ' · Arrival window at risk' : ''}${event.locked ? ' · Locked' : ''}`;
+  const urgency = event.urgent ? ' · Urgent' : '';
+  card.title = `${label} (${event.booking_id}) · ${detail} · ${event.dock} / ${event.crew}${prep} · Arrival ${event.latest_eta} · Buffer to ${time(event.buffer_until)}${urgency}${event.late ? ' · Arrival window at risk' : ''}${event.locked ? ' · Locked' : ''}`;
   card.append(make('strong', '', compact ? `${time(event.start)} · ${label}` : `${label} · ${range}`),
-              make('small', '', compact ? `${event.dock} / ${event.crew}${event.late ? ' · At risk' : ''}` : `${event.vehicle} · ${event.crew}${prep}${event.late ? ' · At risk' : ''}`));
+              make('small', '', compact ? `${event.dock} / ${event.crew}${urgency}${event.late ? ' · At risk' : ''}` : `${event.vehicle} · ${event.crew}${prep}${urgency}${event.late ? ' · At risk' : ''}`));
   if (!compact) card.append(make('small', '', `${event.booking_id}${event.locked ? ' · Locked' : ''}`));
   return card;
 }

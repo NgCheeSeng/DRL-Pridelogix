@@ -6,12 +6,18 @@
   <title>Warehouse schedule | Pridelogix</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/calendar.js" defer></script>
+  <script src="/static/training.js" defer></script>
 </head>
 <body>
   <header class="masthead">
     <div class="masthead-inner"><span class="brand">PRIDELOGIX</span><span class="site">Warehouse operations</span><a href="/docs">Booking API ↗</a></div>
   </header>
   <main>
+    <nav class="section-nav" aria-label="Dashboard views">
+      <button id="show-schedule" type="button" aria-pressed="true" aria-controls="schedule-view">Schedule</button>
+      <button id="show-training" type="button" aria-pressed="false" aria-controls="training-view">Model training</button>
+    </nav>
+    <div id="schedule-view">
     <div class="title-row">
       <div><h1>Warehouse schedule</h1><p>Dock and crew planning · Malaysia time</p></div>
       <div class="policy"><label for="policy">Scheduling policy</label><select id="policy" aria-label="Scheduling policy"></select></div>
@@ -37,6 +43,12 @@
     <section id="deferred" class="reviews" hidden aria-labelledby="reviews-heading">
       <h2 id="reviews-heading">Needs review</h2><ul id="review-list"></ul>
     </section>
+    </div>
+    <div id="training-view" hidden>
+      <div class="title-row"><div><h1>Model training</h1><p id="training-summary"></p></div></div>
+      <p id="training-status" role="status" class="status" hidden></p>
+      <div id="training-content"></div>
+    </div>
   </main>
 </body>
 </html>

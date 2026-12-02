@@ -7,9 +7,9 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from threading import RLock
 
-from .domain import Booking, LIMITS, Warehouse, minute
-from .policy import available_policies, load_policy
-from .scheduler import plan_day
+from pridelogix.domain import Booking, LIMITS, Warehouse, minute
+from pridelogix.policy import available_policies, load_policy
+from pridelogix.scheduler import plan_day
 
 
 logger = logging.getLogger(__name__)
@@ -71,7 +71,7 @@ class ScheduleStore:
         result = asdict(plan_day(bookings, site, policy))
         for event in (*result["assignments"], *result["deferred"]):
             booking = by_id[event["booking_id"]]
-            event.update(direction=booking.direction, vehicle=booking.vehicle, customer=booking.customer,
+            event.update(direction=booking.direction, vehicle=booking.vehicle, customer=booking.customer, urgent=booking.urgent,
                          requested_eta=booking.eta, latest_eta=site.arrivals.get(booking.id, booking.eta),
                          deadline=booking.deadline)
         result.update(day=day, shift_start=minute(site.shift_start), shift_end=minute(site.shift_end),

@@ -83,6 +83,14 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(day["days"][0], week["days"][0])
         self.assertIn("Warehouse schedule", self.client.get("/").text)
 
+    def test_training_metadata_is_served_from_the_calendar_app(self):
+        dashboard = self.client.get("/").text
+        self.assertIn('id="training-view"', dashboard)
+        description = self.client.get("/api/training").json()
+        self.assertEqual(description["profile"]["years"], 3)
+        self.assertEqual(description["observations"]["size"], 135)
+        self.assertEqual(description["actions"]["size"], 9)
+
     def test_conditions_trigger_replanning_and_policy_failure_preserves_schedule(self):
         self.client.post("/api/bookings", json=job("a").model_dump(mode="json"))
         response = self.client.put(f"/api/warehouse/{DAY}", json={"arrivals": {"a": "12:00"}})

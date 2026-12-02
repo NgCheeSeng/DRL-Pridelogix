@@ -25,13 +25,16 @@
 
 ## Test first and acceptance
 
-- [ ] Verify duplicate booking submission is idempotent and the calendar preserves the scheduled result.
-- [ ] Verify booking limits are enforced under concurrent requests.
-- [ ] Verify warehouse updates replan safely and locked assignments remain fixed.
-- [ ] Verify the dashboard and model-training metadata are served by the same app.
-- [ ] Compare all legacy checkpoint files against the original Git versions by SHA-256.
-- [ ] Run `.venv/bin/python -m unittest discover -s tests -p test_stage1.py -v`.
-- [ ] Commit this stage before Stage 5.
+- [x] Verify duplicate booking submission is idempotent and the calendar preserves the scheduled result.
+- [x] Verify booking limits are enforced under concurrent requests.
+- [x] Verify warehouse updates replan safely and locked assignments remain fixed.
+- [x] Verify the dashboard and model-training metadata are served by the same app.
+- [x] Compare all 20 legacy checkpoint files against the original Git versions byte-for-byte.
+- [x] Compare all 6 legacy result artifacts against the original Git versions byte-for-byte.
+- [x] Verify all 14 original dashboard element IDs remain and `training-view` is present.
+- [x] Run `.venv/bin/python -m unittest discover -s tests -p test_stage1.py -v` — 12 tests passed.
+- [x] Run `.venv/bin/python -m unittest discover -s tests -p test_stream.py -v` — 5 tests passed.
+- [x] Record output and commit this stage before Stage 5.
 
 ## Review focus
 

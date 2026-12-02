@@ -36,8 +36,8 @@ Update this table after each stage with the exact command, result, and commit ha
 | Preparation | `.venv/bin/python -m unittest discover -s tests -v` — 18 passed | accepted | `efb3b32` |
 | 1. Simulator | `.venv/bin/python -m unittest discover -s tests -p test_simulator_stream.py -v` — 2 passed | accepted | `be51199` |
 | 2. Phase 1 dispatch | `.venv/bin/python -m unittest discover -s tests -p test_stage1.py -v` — 12 passed; same command with `test_stream.py` — 5 passed | accepted | `694c1d1` |
-| 3. Baselines | `.venv/bin/python -m unittest discover -s tests -p test_baselines.py -v` — 1 passed; A*/random matched five three-year streams, saved to [stage3-baselines.csv](../../model_training/results/multiyear/stage3-baselines.csv) | accepted | pending |
-| 4. Phase 2 booking | pending | pending |
+| 3. Baselines | `.venv/bin/python -m unittest discover -s tests -p test_baselines.py -v` — 1 passed; A*/random matched five three-year streams, saved to [stage3-baselines.csv](../../model_training/results/multiyear/stage3-baselines.csv) | accepted | `c0dd18b` |
+| 4. Phase 2 booking | `... -p test_stage1.py -v` — 12 passed; `... -p test_stream.py -v` — 5 passed; 20/20 legacy checkpoint files and 6/6 old result artifacts match HEAD; all 14 dashboard element IDs retained | accepted | pending |
 | 5. Training | pending | pending |
 
 ### Stage 3 benchmark means

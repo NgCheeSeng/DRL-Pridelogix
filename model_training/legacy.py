@@ -13,11 +13,16 @@ from stable_baselines3 import DQN, PPO
 from stable_baselines3.common.callbacks import EvalCallback
 from stable_baselines3.common.monitor import Monitor
 
-from .domain import minute
-from .policy import load_policy
-from .scenarios import synthetic_day
-from .scheduler import (DEFER_COST, FEATURES_PER_ACTION, FEATURE_VERSION, MAX_ACTIONS, OBSERVATION_SIZE,
-                        SchedulingProblem, plan_day)
+from pridelogix.domain import minute
+from pridelogix.policy import load_policy
+from pridelogix.scheduler import (DEFER_COST, FEATURES_PER_ACTION, LEGACY_OBSERVATION_SIZE, MAX_ACTIONS,
+                                  SchedulingProblem, plan_day)
+
+from .legacy_scenarios import synthetic_day
+
+
+FEATURE_VERSION = 1
+OBSERVATION_SIZE = LEGACY_OBSERVATION_SIZE
 
 
 SEEDS = (11, 12, 13, 14, 15)
@@ -46,7 +51,7 @@ class SchedulingEnv(gym.Env):
         return self.observe(), {}
 
     def observe(self):
-        return np.asarray(self.problem.observation(self.state, self.actions), dtype=np.float32)
+        return np.asarray(self.problem.observation(self.state, self.actions, FEATURE_VERSION), dtype=np.float32)
 
     def step(self, action):
         valid = 0 <= action < len(self.actions)

@@ -1,19 +1,23 @@
 # Pridelogix Warehouse Scheduler
 
-A local demo that turns JSON bookings and warehouse updates into buffered dock and crew schedules. The dashboard shows daily and weekly views and lets you switch between A*, PPO, and DQN without restarting the app.
+A local dashboard for buffered dock and crew scheduling. The **Schedule** and **Model training** views share one panel.
 
-## Run with Docker
+| Directory | Purpose |
+| --- | --- |
+| [model_training](model_training/) | Multi-year simulator, PPO and DQN training, A* comparison, checkpoints, and benchmark results |
+| [website_deployment](website_deployment/) | FastAPI booking and calendar service, SQLite storage, dashboard, and Dockerfile |
+| [pridelogix](pridelogix/) | Shared booking schema, scheduling engine, checkpoint loader, and CLI |
+
+## Run the dashboard
 
 ```sh
 docker compose up --build --wait
 docker compose exec warehouse python -m pridelogix seed-demo
 ```
 
-Open the [dashboard](http://localhost:8000) or [API explorer](http://localhost:8000/docs). The demo uses synthetic bookings and defaults to a 30-minute buffer. Docker stores SQLite in a named volume and mounts the checkpoints from `models/`.
+Open the [dashboard](http://localhost:8000) or jump to [Model training](http://localhost:8000/#training). The Docker image contains the web app and exported training description. It reads checkpoints from a separate mount and writes SQLite to a named volume.
 
-## Run locally
-
-Use Python 3.12.
+## Train or run locally
 
 ```sh
 python3.12 -m venv .venv
@@ -22,16 +26,6 @@ python -m pip install -r requirements-dev.txt
 python -m pridelogix serve
 ```
 
-In a second shell, run `.venv/bin/python -m pridelogix seed-demo`.
+In a second shell, run `.venv/bin/python -m pridelogix seed-demo`. The [API explorer](http://localhost:8000/docs) accepts JSON bookings and warehouse updates.
 
-## Train and evaluate
-
-```sh
-python -m pridelogix train
-python -m pridelogix evaluate
-python -m unittest discover -s tests -v
-```
-
-On the synthetic benchmark, A* produced lower-cost schedules and DQN planned faster. See the [benchmark summary](results/benchmark-summary.csv) and [learning curves](results/learning-curves.png).
-
-Stage 1 covers buffered scheduling. Adaptive booking limits and a Pridelogix staging integration are planned for Stages 2 and 3.
+See the [training plan](model_training/README.md) for the simulator, state and action definitions, training commands, and comparison with A*.
