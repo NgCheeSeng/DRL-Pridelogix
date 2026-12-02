@@ -24,11 +24,12 @@
 
 ## Test first and acceptance
 
-- [ ] Verify A* and random receive matching counts of bookings, urgent requests, ETA alerts, peak days, and operating days for a seed.
-- [ ] Verify each run accounts for every received booking as scheduled or missed.
-- [ ] Run `.venv/bin/python -m unittest discover -s tests -p test_stream.py -v`.
-- [ ] Run the five matched three-year A* and random baselines; record the exact invocation and summary means in the index.
-- [ ] Commit this stage before Stage 4.
+- [x] Verify A* and random receive matching counts of bookings, urgent requests, ETA alerts, peak days, and operating days for each seed.
+- [x] Verify each run accounts for every received booking as scheduled or missed.
+- [x] Run `.venv/bin/python -m unittest discover -s tests -p test_stream.py -v` — 5 tests passed.
+- [x] Run `.venv/bin/python -m unittest discover -s tests -p test_baselines.py -v` — 1 test passed.
+- [x] Run five matched three-year A* and random baselines; record the invocation and means in `model/plans/README.md` and raw rows in `model_training/results/multiyear/stage3-baselines.csv`.
+- [x] Record output and commit this stage before Stage 4.
 
 ## Review focus
 

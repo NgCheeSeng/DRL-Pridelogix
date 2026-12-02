@@ -35,7 +35,16 @@ Update this table after each stage with the exact command, result, and commit ha
 | --- | --- | --- |
 | Preparation | `.venv/bin/python -m unittest discover -s tests -v` — 18 passed | accepted | `efb3b32` |
 | 1. Simulator | `.venv/bin/python -m unittest discover -s tests -p test_simulator_stream.py -v` — 2 passed | accepted | `be51199` |
-| 2. Phase 1 dispatch | `... -p test_stage1.py -v` — 12 passed; `... -p test_stream.py -v` — 5 passed | accepted | pending |
-| 3. Baselines | pending | pending |
+| 2. Phase 1 dispatch | `.venv/bin/python -m unittest discover -s tests -p test_stage1.py -v` — 12 passed; same command with `test_stream.py` — 5 passed | accepted | `694c1d1` |
+| 3. Baselines | `.venv/bin/python -m unittest discover -s tests -p test_baselines.py -v` — 1 passed; A*/random matched five three-year streams, saved to [stage3-baselines.csv](../../model_training/results/multiyear/stage3-baselines.csv) | accepted | pending |
 | 4. Phase 2 booking | pending | pending |
 | 5. Training | pending | pending |
+
+### Stage 3 benchmark means
+
+Command: `.venv/bin/python` heredoc calling `run_stream(DemandConfig(), seed, policy)` for `policy in ("astar", "random")` and seeds `600000011` through `600000015`; the command asserted matching event counts for each pair and wrote the linked CSV.
+
+| Policy | Mean cost | Mean scheduled | Mean missed | Mean urgent served | Mean wait minutes | Mean policy ms/decision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A* (128 expansion limit per wave) | 35,693,640 | 5,494.8 | 1,633.0 | 921.2 | 1,047,420 | 0.34425 |
+| Feasible random | 35,262,945 | 5,351.2 | 1,776.6 | 841.4 | 1,030,500 | 0.00019 |
