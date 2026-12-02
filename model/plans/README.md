@@ -25,7 +25,7 @@ These plans implement the staged scope requested for the synthetic inbound study
 - Baseline environment: Python 3.12 virtual environment from `requirements-dev.txt`.
 - Baseline app and suite check: `.venv/bin/python -m unittest discover -s tests -v` — **18 tests passed**. This covers the dashboard, booking API, scheduling behavior, training metadata endpoint, simulator contract, and legacy/new checkpoint loading.
 - The first system-Python attempt used Python 3.14 and failed at test import because dependencies were absent. The repository README specifies Python 3.12; installing the pinned development requirements into `.venv` resolved the environment issue. No product files were changed to address it.
-- Preparation commit records this index and all five stage plans. The pre-existing local implementation and other dirty files remain outside that checkpoint.
+- Preparation commit `efb3b32` records this index and all five stage plans. The pre-existing local implementation and other dirty files remain outside that checkpoint.
 
 ## Acceptance evidence
 
@@ -33,8 +33,8 @@ Update this table after each stage with the exact command, result, and commit ha
 
 | Stage | Acceptance command and evidence | Commit |
 | --- | --- | --- |
-| Preparation | `.venv/bin/python -m unittest discover -s tests -v` — 18 passed | pending |
-| 1. Simulator | pending | pending |
+| Preparation | `.venv/bin/python -m unittest discover -s tests -v` — 18 passed | accepted | `efb3b32` |
+| 1. Simulator | `.venv/bin/python -m unittest discover -s tests -p test_simulator_stream.py -v` — 2 passed | accepted | pending |
 | 2. Phase 1 dispatch | pending | pending |
 | 3. Baselines | pending | pending |
 | 4. Phase 2 booking | pending | pending |

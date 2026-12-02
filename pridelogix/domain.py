@@ -37,6 +37,7 @@ class Booking(Input):
     day: date
     direction: Literal["inbound", "outbound"]
     vehicle: Vehicle
+    urgent: bool = False
     eta: Clock
     arrival_until: Clock | None = None
     service_minutes: Duration | None = None
