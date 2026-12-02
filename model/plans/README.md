@@ -34,8 +34,8 @@ Update this table after each stage with the exact command, result, and commit ha
 | Stage | Acceptance command and evidence | Commit |
 | --- | --- | --- |
 | Preparation | `.venv/bin/python -m unittest discover -s tests -v` — 18 passed | accepted | `efb3b32` |
-| 1. Simulator | `.venv/bin/python -m unittest discover -s tests -p test_simulator_stream.py -v` — 2 passed | accepted | pending |
-| 2. Phase 1 dispatch | pending | pending |
+| 1. Simulator | `.venv/bin/python -m unittest discover -s tests -p test_simulator_stream.py -v` — 2 passed | accepted | `be51199` |
+| 2. Phase 1 dispatch | `... -p test_stage1.py -v` — 12 passed; `... -p test_stream.py -v` — 5 passed | accepted | pending |
 | 3. Baselines | pending | pending |
 | 4. Phase 2 booking | pending | pending |
 | 5. Training | pending | pending |

@@ -9,8 +9,10 @@ from .domain import Booking, DAY_MINUTES, SLOT, Warehouse, ceil_slot, minute
 
 MAX_ACTIONS = 9
 FEATURES_PER_ACTION = 10
-OBSERVATION_SIZE = 5 + MAX_ACTIONS * FEATURES_PER_ACTION
-FEATURE_VERSION = 1
+LEGACY_OBSERVATION_SIZE = 5 + MAX_ACTIONS * FEATURES_PER_ACTION
+OBSERVATION_SIZE = LEGACY_OBSERVATION_SIZE + 4 + MAX_ACTIONS * 4
+FEATURE_VERSION = 2
+OBSERVATION_SIZES = {1: LEGACY_OBSERVATION_SIZE, FEATURE_VERSION: OBSERVATION_SIZE}
 DEFER_COST = 720
 SEARCH_LIMIT = 2000
 
@@ -28,9 +30,15 @@ class Task:
     deadline: int
     service: int
     prep: int
+    carried_days: int = 0
 
     def cost(self, start: int) -> int:
-        return max(0, start - self.ready) + 3 * max(0, start - self.deadline)
+        late_weight = 6 if self.booking.urgent else 3
+        return max(0, start - self.ready) + late_weight * max(0, start - self.deadline)
+
+    @property
+    def defer_cost(self) -> int:
+        return DEFER_COST + (360 if self.booking.urgent else 0)
 
 
 @dataclass(frozen=True)
@@ -65,6 +73,7 @@ class State:
     assigned: tuple[Assignment, ...]
     deferred: tuple[Deferred, ...] = ()
     cost: int = 0
+    choices: tuple[Action, ...] = ()
 
 
 @dataclass
@@ -83,9 +92,11 @@ def overlaps(start: int, end: int, intervals: list[tuple[int, int]]) -> bool:
 
 
 class SchedulingProblem:
-    def __init__(self, bookings: list[Booking], warehouse: Warehouse):
+    def __init__(self, bookings: list[Booking], warehouse: Warehouse, *, as_of: int | None = None,
+                 retained: tuple[Assignment, ...] = (), carried: dict[str, int] | None = None):
         self.warehouse = warehouse
-        self.shift_start = minute(warehouse.shift_start)
+        self.clock = as_of if as_of is not None else minute(warehouse.shift_start)
+        self.shift_start = max(minute(warehouse.shift_start), self.clock)
         self.shift_end = minute(warehouse.shift_end)
         self.buffer = warehouse.buffer_minutes
         self.dock_ids = sorted(dock.id for dock in warehouse.docks)
@@ -97,11 +108,13 @@ class SchedulingProblem:
             key = (block.resource_type, block.resource_id)
             self.blocks.setdefault(key, []).append((minute(block.start), minute(block.end)))
         self.tasks = {}
+        carried = carried or {}
         for booking in bookings:
             ready = minute(warehouse.arrivals.get(booking.id, booking.eta))
-            self.tasks[booking.id] = Task(booking, ready, booking.deadline, booking.service, booking.preparation)
+            self.tasks[booking.id] = Task(booking, ready, booking.deadline, booking.service,
+                                          booking.preparation, carried.get(booking.id, 0))
 
-        assigned = []
+        assigned = list(retained)
         cost = 0
         occupied = {}
         for locked in warehouse.locked:
@@ -125,9 +138,9 @@ class SchedulingProblem:
         pending = tuple(sorted(self.tasks.keys() - locked_ids, key=self.priority))
         self.initial = State(pending, tuple(assigned), cost=cost)
 
-    def priority(self, identifier: str) -> tuple[int, int, str]:
+    def priority(self, identifier: str) -> tuple[bool, int, int, str]:
         task = self.tasks[identifier]
-        return task.deadline, task.ready, identifier
+        return not task.booking.urgent, task.deadline, task.ready, identifier
 
     def intervals(self, state: State) -> dict:
         intervals = {key: list(times) for key, times in self.blocks.items()}
@@ -166,7 +179,8 @@ class SchedulingProblem:
             options.sort(key=lambda item: (item.start, item.dock, item.crew))
             placements.append([Action(task, item, task.cost(item.start)) for item in options[:2]])
         actions = [choices[rank] for rank in range(2) for choices in placements if len(choices) > rank]
-        actions.append(Action(self.tasks[state.pending[0]], None, DEFER_COST))
+        next_task = self.tasks[state.pending[0]]
+        actions.append(Action(next_task, None, next_task.defer_cost))
         return actions
 
     def advance(self, state: State, action: Action) -> State:
@@ -174,9 +188,10 @@ class SchedulingProblem:
         pending = tuple(item for item in state.pending if item != identifier)
         if action.assignment is None:
             row = Deferred(identifier, "No assignment selected within the buffered shift. Staff review required.")
-            return replace(state, pending=pending, deferred=state.deferred + (row,), cost=state.cost + action.cost)
+            return replace(state, pending=pending, deferred=state.deferred + (row,), cost=state.cost + action.cost,
+                           choices=state.choices + (action,))
         return replace(state, pending=pending, assigned=state.assigned + (action.assignment,),
-                       cost=state.cost + action.cost)
+                       cost=state.cost + action.cost, choices=state.choices + (action,))
 
     def lower_bound(self, state: State) -> int:
         result = state.cost
@@ -184,13 +199,13 @@ class SchedulingProblem:
             task = self.tasks[identifier]
             start = ceil_slot(max(task.ready, self.shift_start + task.prep))
             if self.compatible[task.booking.vehicle] and self.crew_ids and start + task.service + self.buffer <= self.shift_end:
-                result += min(DEFER_COST, task.cost(start))
+                result += min(task.defer_cost, task.cost(start))
             else:
-                result += DEFER_COST
+                result += task.defer_cost
         return result
 
-    def observation(self, state: State, actions: list[Action]) -> list[float]:
-        features = [len(state.pending) / 8, len(state.assigned) / 8, len(self.dock_ids) / 8,
+    def observation(self, state: State, actions: list[Action], version: int = FEATURE_VERSION) -> list[float]:
+        features = [min(len(state.pending) / 8, 4), min(len(state.assigned) / 8, 4), len(self.dock_ids) / 8,
                     len(self.crew_ids) / 8, self.buffer / 120]
         for action in actions:
             task, item = action.task, action.assignment
@@ -202,6 +217,19 @@ class SchedulingProblem:
                 self.crew_ids.index(item.crew) / 8 if item else 0,
                 min(action.cost / DEFER_COST, 4),
             ])
+        features.extend([0.0] * (LEGACY_OBSERVATION_SIZE - len(features)))
+        if version == 1:
+            return features
+        day = self.tasks[state.pending[0]].booking.day if state.pending else None
+        features.extend([
+            self.clock / DAY_MINUTES, day.weekday() / 6 if day else 0,
+            min(sum(self.tasks[key].booking.urgent for key in state.pending) / 8, 4),
+            min(sum(self.tasks[key].carried_days > 0 for key in state.pending) / 8, 4),
+        ])
+        for action in actions:
+            task = action.task
+            features.extend([float(task.booking.urgent), task.prep / 480, task.ready / DAY_MINUTES,
+                             min(task.carried_days / 3, 1)])
         features.extend([0.0] * (OBSERVATION_SIZE - len(features)))
         return features
 
@@ -254,7 +282,8 @@ def plan_day(bookings: list[Booking], warehouse: Warehouse, policy: Policy | Non
     while state.pending:
         actions = problem.actions(state)
         try:
-            selection = policy.choose(problem.observation(state, actions))
+            version = getattr(policy, "feature_version", FEATURE_VERSION)
+            selection = policy.choose(problem.observation(state, actions, version))
             if type(selection) is not int or not 0 <= selection < len(actions):
                 raise ValueError("Policy selected an invalid action")
         except Exception:

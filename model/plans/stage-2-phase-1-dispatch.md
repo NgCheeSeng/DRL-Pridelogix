@@ -20,16 +20,18 @@
 - `pridelogix/domain.py` — urgent booking fields and shared scheduling inputs.
 - `pridelogix/scheduler.py` — dispatch tasks, candidate generation, reservations, cost and observation features.
 - `model_training/environment.py` — apply assignments to the current wave and retain them across subsequent releases.
-- `tests/test_dispatch.py` — Gymnasium reveal behavior plus buffer, preparation, deferral, compatibility, and invalid-policy checks.
+- `tests/test_stage1.py` — buffer, preparation, deferral, compatibility, invalid-policy, booking and schedule integration checks.
+- `tests/test_stream.py` — reveal timing, committed reservation retention, carry-over, and episode conservation.
 
 ## Test first and acceptance
 
-- [ ] Verify dock and crew remain unavailable through the full buffer.
-- [ ] Verify outbound preparation starts before service and later ETA updates leave same-shift committed assignments fixed.
-- [ ] Verify infeasible work is deferred and never overbooks a resource.
-- [ ] Verify incompatible docks are avoided and invalid policy choices use the safe fallback.
-- [ ] Run `.venv/bin/python -m unittest discover -s tests -p test_dispatch.py -v`.
-- [ ] Record output and commit this stage before Stage 3.
+- [x] Verify dock and crew remain unavailable through the full buffer.
+- [x] Verify outbound preparation starts before service and later ETA updates leave same-shift committed assignments fixed.
+- [x] Verify infeasible work is deferred and never overbooks a resource.
+- [x] Verify incompatible docks are avoided and invalid policy choices use the safe fallback.
+- [x] Run `.venv/bin/python -m unittest discover -s tests -p test_stage1.py -v` — 12 tests passed.
+- [x] Run `.venv/bin/python -m unittest discover -s tests -p test_stream.py -v` — 5 tests passed.
+- [x] Record output and commit this stage before Stage 3.
 
 ## Review focus
 
