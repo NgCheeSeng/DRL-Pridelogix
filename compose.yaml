@@ -7,7 +7,6 @@ services:
       - '127.0.0.1:8000:8000'
     volumes:
       - warehouse_data:/var/lib/pridelogix
-      - ./model_training/models:/models:ro
     healthcheck:
       test: [CMD, python, -c, 'from urllib.request import urlopen; urlopen("http://127.0.0.1:8000/health", timeout=3)']
       interval: 10s

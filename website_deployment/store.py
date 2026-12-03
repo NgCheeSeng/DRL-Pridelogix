@@ -1,5 +1,4 @@
 import json
-import logging
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import asdict
@@ -8,11 +7,7 @@ from pathlib import Path
 from threading import RLock
 
 from pridelogix.domain import Booking, LIMITS, Warehouse, minute
-from pridelogix.policy import available_policies, load_policy
 from pridelogix.scheduler import plan_day
-
-
-logger = logging.getLogger(__name__)
 
 
 class BookingConflict(ValueError):
@@ -20,12 +15,10 @@ class BookingConflict(ValueError):
 
 
 class ScheduleStore:
-    def __init__(self, db: Path, models: Path):
+    def __init__(self, db: Path):
         self.db = db
-        self.models = models
         self.mutex = RLock()
         self.db.parent.mkdir(parents=True, exist_ok=True)
-        self.models.mkdir(parents=True, exist_ok=True)
         with self.connection() as connection:
             connection.executescript("""
                 PRAGMA journal_mode = WAL;
@@ -35,17 +28,13 @@ class ScheduleStore:
                 CREATE INDEX IF NOT EXISTS bookings_day ON bookings(day, vehicle);
                 CREATE TABLE IF NOT EXISTS warehouse (day TEXT PRIMARY KEY, payload TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS schedules (day TEXT PRIMARY KEY, payload TEXT NOT NULL);
-                CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
-            saved = connection.execute("SELECT value FROM settings WHERE key = 'policy'").fetchone()
-        self.policy = None
-        self.policy_warning = None
-        if saved:
-            try:
-                self.policy = load_policy(self.models, saved[0])
-            except ValueError:
-                self.policy_warning = f"Could not restore {saved[0]}. A* is active."
-                logger.warning(self.policy_warning)
+        with self.connection(write=True) as connection:
+            old_dates = connection.execute(
+                "SELECT day FROM schedules WHERE json_extract(payload, '$.policy') <> 'astar'"
+            ).fetchall()
+            for (day,) in old_dates:
+                self.build_schedule(connection, day, self.conditions(connection, day))
 
     @contextmanager
     def connection(self, write: bool = False):
@@ -64,11 +53,11 @@ class ScheduleStore:
         return Warehouse.model_validate_json(row[0]) if row else Warehouse()
 
     @staticmethod
-    def build_schedule(connection, day: str, site: Warehouse, policy):
+    def build_schedule(connection, day: str, site: Warehouse):
         rows = connection.execute("SELECT payload FROM bookings WHERE day = ? ORDER BY id", (day,)).fetchall()
         bookings = [Booking.model_validate_json(row[0]) for row in rows]
         by_id = {booking.id: booking for booking in bookings}
-        result = asdict(plan_day(bookings, site, policy))
+        result = asdict(plan_day(bookings, site))
         for event in (*result["assignments"], *result["deferred"]):
             booking = by_id[event["booking_id"]]
             event.update(direction=booking.direction, vehicle=booking.vehicle, customer=booking.customer, urgent=booking.urgent,
@@ -95,41 +84,26 @@ class ScheduleStore:
             if confirmed >= LIMITS[booking.vehicle]:
                 raise BookingConflict(f"The {booking.vehicle} pool is full for {day}")
             connection.execute("INSERT INTO bookings VALUES (?, ?, ?, ?)", (booking.id, day, booking.vehicle, payload))
-            self.build_schedule(connection, day, self.conditions(connection, day), self.policy)
+            self.build_schedule(connection, day, self.conditions(connection, day))
         return True
 
     def update_warehouse(self, day: date, site: Warehouse) -> dict:
         key = day.isoformat()
         with self.mutex, self.connection(write=True) as connection:
-            result = self.build_schedule(connection, key, site, self.policy)
+            result = self.build_schedule(connection, key, site)
             connection.execute("INSERT INTO warehouse(day, payload) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET payload = excluded.payload",
                                (key, site.model_dump_json()))
         return result
 
     def refresh_all(self, start: date | None = None):
         with self.mutex, self.connection(write=True) as connection:
-            self.rebuild(connection, self.policy, start)
+            self.rebuild(connection, start)
 
-    def rebuild(self, connection, policy, start=None):
+    def rebuild(self, connection, start=None):
         days = connection.execute("SELECT day FROM (SELECT day FROM bookings UNION SELECT day FROM warehouse) WHERE day >= ?",
                                   (start.isoformat() if start else "",)).fetchall()
         for (day,) in days:
-            self.build_schedule(connection, day, self.conditions(connection, day), policy)
-
-    def activate(self, name: str, start: date):
-        candidate = load_policy(self.models, name)
-        with self.mutex:
-            with self.connection(write=True) as connection:
-                self.rebuild(connection, candidate, start)
-                connection.execute("INSERT INTO settings(key, value) VALUES ('policy', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                                   (name,))
-            self.policy = candidate
-            self.policy_warning = None
-
-    def policy_status(self) -> dict:
-        with self.mutex:
-            return {"active": self.policy.name if self.policy else "astar", "available": available_policies(self.models),
-                    "warning": self.policy_warning}
+            self.build_schedule(connection, day, self.conditions(connection, day))
 
     def calendar(self, target: date, weekly: bool) -> list[dict]:
         start = target - timedelta(days=target.weekday()) if weekly else target

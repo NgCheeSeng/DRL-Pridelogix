@@ -1,6 +1,0 @@
-{
-  "algorithm": "dqn",
-  "feature_version": 1,
-  "seed": 13,
-  "training_steps": 16000
-}

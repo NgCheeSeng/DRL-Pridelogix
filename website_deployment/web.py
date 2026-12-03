@@ -18,7 +18,6 @@ from .store import BookingConflict, ScheduleStore
 
 LOCAL_TZ = ZoneInfo("Asia/Kuala_Lumpur")
 STATIC = Path(__file__).parent / "static"
-TRAINING = Path(__file__).resolve().parent.parent / "model_training"
 logger = logging.getLogger(__name__)
 
 
@@ -30,9 +29,8 @@ class Activation(Input):
     name: str = Field(min_length=1, max_length=64)
 
 
-def create_app(db: Path | None = None, models: Path | None = None, *, daily_refresh=True):
-    store = ScheduleStore(db or Path(os.environ.get("PRIDELOGIX_DB", "data/schedule.db")),
-                          models or Path(os.environ.get("PRIDELOGIX_MODELS", str(TRAINING / "models"))))
+def create_app(db: Path | None = None, *, daily_refresh=True):
+    store = ScheduleStore(db or Path(os.environ.get("PRIDELOGIX_DB", "data/schedule.db")))
 
     async def refresh_each_day():
         refreshed = None
@@ -69,13 +67,6 @@ def create_app(db: Path | None = None, models: Path | None = None, *, daily_refr
     def health():
         return {"status": "ok"}
 
-    @app.get("/api/training", response_class=FileResponse)
-    def training_description():
-        description = TRAINING / "description.json"
-        if not description.is_file():
-            raise HTTPException(404, "The model training description has not been exported")
-        return FileResponse(description, media_type="application/json")
-
     @app.post("/api/bookings", status_code=201)
     def add_booking(booking: Booking, response: Response):
         try:
@@ -105,14 +96,12 @@ def create_app(db: Path | None = None, models: Path | None = None, *, daily_refr
 
     @app.get("/api/policy")
     def get_policy():
-        return store.policy_status()
+        return {"active": "astar", "available": ["astar"], "warning": None}
 
     @app.post("/api/policy")
     def activate_policy(activation: Activation):
-        try:
-            store.activate(activation.name, local_day())
-        except ValueError as error:
-            raise HTTPException(422, str(error)) from error
-        return store.policy_status()
+        if activation.name != "astar":
+            raise HTTPException(422, "The demonstration uses A*")
+        return get_policy()
 
     return app

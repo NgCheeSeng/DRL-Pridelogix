@@ -2,6 +2,5 @@
 .git
 .venv
 data
-model_training/models
-model_training/results
+model
 tests

@@ -1,0 +1,73 @@
+{
+  "seed": 42,
+  "config": {
+    "years": 3,
+    "waves": [
+      480,
+      585,
+      720,
+      840
+    ],
+    "rates": [
+      2.4,
+      1.5,
+      1.2,
+      0.9
+    ],
+    "annual_growth": 0.12,
+    "seasonal_multiplier": 1.25,
+    "peak_start": 0.06,
+    "peak_persistence": 0.65,
+    "peak_multiplier": 2.4,
+    "urgent_rate": 0.09,
+    "peak_urgent_rate": 0.22,
+    "shortage_rate": 0.06,
+    "eta_delay_rate": 0.3,
+    "review_probabilities": [
+      0.7,
+      0.2,
+      0.1
+    ],
+    "start": "2026-01-01"
+  },
+  "metrics": {
+    "operating_days": 939,
+    "peak_days": 112,
+    "vehicle_wait_minutes": 89010,
+    "received": 8148,
+    "urgent_received": 997,
+    "future_week_requests": 1927,
+    "confirmed": 3682,
+    "decisions": 23832,
+    "waitlisted": 15347,
+    "review_requested": 3111,
+    "review_resolved": 3111,
+    "review_approved": 1758,
+    "review_timeout": 282,
+    "closing_overruns": 0,
+    "arrivals": 3682,
+    "started": 3449,
+    "completed": 3449,
+    "urgent_completed": 174,
+    "peak_yard": 2,
+    "review_capacity_lost": 435,
+    "shortages": 64,
+    "deferred_shortage_worker_minutes": 765,
+    "eta_updates": 1075,
+    "missed": 4699,
+    "urgent_missed": 823,
+    "outside_preference": 313,
+    "needs_customer_change": 233,
+    "review_declined": 636,
+    "approved_exceptions": 42,
+    "astar_budget_hits": 2,
+    "cost": 3075585,
+    "p90_wait": 60,
+    "mean_wait": 14.486807770368223,
+    "completion_rate": 0.42329405989199803,
+    "urgent_completion_rate": 0.17452357071213642,
+    "peak_outside": 0,
+    "violations": 0,
+    "policy_ms_per_decision": 0.004353
+  }
+}

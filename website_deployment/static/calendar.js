@@ -4,10 +4,8 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lum
 const dayDate = (day) => new Date(`${day}T00:00:00Z`);
 const formatDay = (day, options) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(dayDate(day));
 const time = (minutes) => `${`${Math.floor(minutes / 60)}`.padStart(2, '0')}:${`${minutes % 60}`.padStart(2, '0')}`;
-const policyLabel = (name) => name === 'astar' ? 'A* baseline' : name;
 let view = 'daily';
 let generation = 0;
-let changing = false;
 dateInput.value = today();
 
 function make(tag, className, content) {
@@ -109,28 +107,17 @@ function render(data) {
   byId('calendar').replaceChildren(view === 'daily' ? daily(days[0]) : weekly(days));
   byId('deferred').hidden = !deferred.length;
   byId('review-list').replaceChildren(...deferred.map((item) => make('li', '', `${item.day} · ${item.booking_id} · ${item.reason}`)));
-  const fallbacks = days.reduce((sum, day) => sum + (day.fallbacks || 0), 0);
-  return fallbacks ? `${fallbacks} model selections used the safe fallback.` : '';
 }
 
 async function refresh() {
-  if (!dateInput.value || changing) return;
+  if (!dateInput.value) return;
   const current = ++generation;
   byId('calendar').setAttribute('aria-busy', 'true');
   try {
-    const [data, policy] = await Promise.all([
-      request(`/api/calendar?date=${encodeURIComponent(dateInput.value)}&view=${view}`),
-      request('/api/policy'),
-    ]);
+    const data = await request(`/api/calendar?date=${encodeURIComponent(dateInput.value)}&view=${view}`);
     if (current !== generation) return;
-    const select = byId('policy');
-    select.replaceChildren(...[...new Set([...policy.available, policy.active])].map((name) => {
-      const option = make('option', '', policyLabel(name));
-      option.value = name;
-      return option;
-    }));
-    select.value = policy.active;
-    setStatus(render(data) || policy.warning);
+    render(data);
+    setStatus('');
   } catch (error) {
     if (current === generation) setStatus(error.message);
   } finally {
@@ -156,23 +143,6 @@ byId('prev').addEventListener('click', () => movePeriod(-1));
 byId('next').addEventListener('click', () => movePeriod(1));
 byId('today').addEventListener('click', () => { dateInput.value = today(); refresh(); });
 dateInput.addEventListener('change', refresh);
-byId('policy').addEventListener('change', async (event) => {
-  const select = event.target;
-  changing = true;
-  generation += 1;
-  select.disabled = true;
-  let failure = '';
-  try {
-    await request('/api/policy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: select.value }) });
-  } catch (error) {
-    failure = error.message;
-  } finally {
-    changing = false;
-    select.disabled = false;
-    await refresh();
-    if (failure) setStatus(failure);
-  }
-});
 
 refresh();
 setInterval(refresh, 15000);

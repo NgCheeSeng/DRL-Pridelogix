@@ -2,25 +2,12 @@ from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 from itertools import count
 from math import inf
-from typing import Protocol
 
-from .domain import Booking, DAY_MINUTES, SLOT, Warehouse, ceil_slot, minute
+from .domain import Booking, SLOT, Warehouse, ceil_slot, minute
 
 
-MAX_ACTIONS = 9
-FEATURES_PER_ACTION = 10
-LEGACY_OBSERVATION_SIZE = 5 + MAX_ACTIONS * FEATURES_PER_ACTION
-OBSERVATION_SIZE = LEGACY_OBSERVATION_SIZE + 4 + MAX_ACTIONS * 4
-FEATURE_VERSION = 2
-OBSERVATION_SIZES = {1: LEGACY_OBSERVATION_SIZE, FEATURE_VERSION: OBSERVATION_SIZE}
 DEFER_COST = 720
 SEARCH_LIMIT = 2000
-
-
-class Policy(Protocol):
-    name: str
-
-    def choose(self, observation: list[float]) -> int: ...
 
 
 @dataclass(frozen=True)
@@ -204,35 +191,6 @@ class SchedulingProblem:
                 result += task.defer_cost
         return result
 
-    def observation(self, state: State, actions: list[Action], version: int = FEATURE_VERSION) -> list[float]:
-        features = [min(len(state.pending) / 8, 4), min(len(state.assigned) / 8, 4), len(self.dock_ids) / 8,
-                    len(self.crew_ids) / 8, self.buffer / 120]
-        for action in actions:
-            task, item = action.task, action.assignment
-            features.extend([
-                1.0, float(item is not None), float(task.booking.vehicle == "container"),
-                float(task.booking.direction == "outbound"), task.service / 480,
-                task.deadline / DAY_MINUTES, item.start / DAY_MINUTES if item else 0,
-                self.dock_ids.index(item.dock) / 8 if item else 0,
-                self.crew_ids.index(item.crew) / 8 if item else 0,
-                min(action.cost / DEFER_COST, 4),
-            ])
-        features.extend([0.0] * (LEGACY_OBSERVATION_SIZE - len(features)))
-        if version == 1:
-            return features
-        day = self.tasks[state.pending[0]].booking.day if state.pending else None
-        features.extend([
-            self.clock / DAY_MINUTES, day.weekday() / 6 if day else 0,
-            min(sum(self.tasks[key].booking.urgent for key in state.pending) / 8, 4),
-            min(sum(self.tasks[key].carried_days > 0 for key in state.pending) / 8, 4),
-        ])
-        for action in actions:
-            task = action.task
-            features.extend([float(task.booking.urgent), task.prep / 480, task.ready / DAY_MINUTES,
-                             min(task.carried_days / 3, 1)])
-        features.extend([0.0] * (OBSERVATION_SIZE - len(features)))
-        return features
-
 
 def state_key(state: State) -> tuple:
     reservation = tuple(sorted((a.booking_id, a.dock, a.crew, a.crew_start, a.start, a.buffer_until)
@@ -271,24 +229,7 @@ def astar(problem: SchedulingProblem, limit: int = SEARCH_LIMIT) -> tuple[State,
     return best, not frontier or frontier[0][0] >= best.cost, expanded
 
 
-def plan_day(bookings: list[Booking], warehouse: Warehouse, policy: Policy | None = None) -> Plan:
-    problem = SchedulingProblem(bookings, warehouse)
-    if policy is None:
-        state, complete, expanded = astar(problem)
-        return Plan(sorted(state.assigned, key=lambda row: (row.start, row.dock)), list(state.deferred),
-                    state.cost, "astar", search_complete=complete, expanded=expanded)
-    state = problem.initial
-    fallbacks = 0
-    while state.pending:
-        actions = problem.actions(state)
-        try:
-            version = getattr(policy, "feature_version", FEATURE_VERSION)
-            selection = policy.choose(problem.observation(state, actions, version))
-            if type(selection) is not int or not 0 <= selection < len(actions):
-                raise ValueError("Policy selected an invalid action")
-        except Exception:
-            selection = 0
-            fallbacks += 1
-        state = problem.advance(state, actions[selection])
+def plan_day(bookings: list[Booking], warehouse: Warehouse) -> Plan:
+    state, complete, expanded = astar(SchedulingProblem(bookings, warehouse))
     return Plan(sorted(state.assigned, key=lambda row: (row.start, row.dock)), list(state.deferred),
-                state.cost, policy.name, fallbacks=fallbacks)
+                state.cost, "astar", search_complete=complete, expanded=expanded)

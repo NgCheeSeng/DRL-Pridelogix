@@ -1,31 +1,33 @@
-# Pridelogix Warehouse Scheduler
+# PrideLogix Warehouse Scheduler
 
-A local dashboard for buffered dock and crew scheduling. The **Schedule** and **Model training** views share one panel.
+This repository has an offline inbound scheduling study and an independent A* calendar demonstration.
 
 | Directory | Purpose |
 | --- | --- |
-| [model_training](model_training/) | Multi-year simulator, PPO and DQN training, A* comparison, checkpoints, and benchmark results |
-| [website_deployment](website_deployment/) | FastAPI booking and calendar service, SQLite storage, dashboard, and Dockerfile |
-| [pridelogix](pridelogix/) | Shared booking schema, scheduling engine, checkpoint loader, and CLI |
+| [model](model/) | Seeded simulator, booking recommendations, dispatch, baselines, and PPO and DQN training |
+| [website_deployment](website_deployment/) | FastAPI, SQLite, and the daily and weekly A* calendar |
 
-## Run the dashboard
+## Run the offline study
+
+Use Python 3.12.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m model.experiment simulate
+.venv/bin/python -m model.experiment baseline
+.venv/bin/python -m model.experiment train --jobs 4
+.venv/bin/python -m model.experiment evaluate --jobs 4
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+See the [model guide](model/README.md) and the [five stage checks](model/plans/README.md). Evaluation exports offline policy archives and their manifests under `model/models/inbound/`. Benchmark results are under `model/results/`.
+
+## Run the A* calendar demonstration
 
 ```sh
 docker compose up --build --wait
 docker compose exec warehouse python -m pridelogix seed-demo
 ```
 
-Open the [dashboard](http://localhost:8000) or jump to [Model training](http://localhost:8000/#training). The Docker image contains the web app and exported training description. It reads checkpoints from a separate mount and writes SQLite to a named volume.
-
-## Train or run locally
-
-```sh
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-python -m pridelogix serve
-```
-
-In a second shell, run `.venv/bin/python -m pridelogix seed-demo`. The [API explorer](http://localhost:8000/docs) accepts JSON bookings and warehouse updates.
-
-See the [training plan](model_training/README.md) for the simulator, state and action definitions, training commands, and comparison with A*.
+Open the [calendar](http://localhost:8000). For a native run, start `.venv/bin/python -m pridelogix serve` and seed it from a second shell. The web image contains the calendar code and SQLite configuration. Offline policies are stored separately for future testing.

@@ -17,8 +17,10 @@ __pycache__/
 *.sqlite3
 *.sqlite3-*
 
-# Intermediate training output
-/model_training/results/training/
+# Local checkpoint and training output
+/model/results/training/
+/model/models/
+/models/
 
 # macOS
 .DS_Store

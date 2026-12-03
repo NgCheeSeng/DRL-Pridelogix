@@ -1,8 +1,11 @@
+import json
+import os
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -52,24 +55,13 @@ class SchedulingTests(unittest.TestCase):
                          {"z-container": "A", "a-truck": "B"})
         self.assertTrue(result.search_complete)
 
-    def test_scheduling_is_safe_when_a_policy_chooses_invalid_index(self):
-        class BadPolicy:
-            name = "invalid-test-policy"
-
-            def choose(self, _observation):
-                return 1.5
-
-        result = plan_day([job("a")], Warehouse(), policy=BadPolicy())
-        self.assertEqual(len(result.assignments), 1)
-        self.assertEqual(result.fallbacks, 1)
-
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
-        self.app = create_app(root / "test.db", root / "models", daily_refresh=False)
+        self.app = create_app(root / "test.db", daily_refresh=False)
         self.client = self.enterContext(TestClient(self.app))
 
     def test_json_ingest_is_idempotent_and_calendar_persists_schedule(self):
@@ -83,13 +75,30 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(day["days"][0], week["days"][0])
         self.assertIn("Warehouse schedule", self.client.get("/").text)
 
-    def test_training_metadata_is_served_from_the_calendar_app(self):
-        dashboard = self.client.get("/").text
-        self.assertIn('id="training-view"', dashboard)
-        description = self.client.get("/api/training").json()
-        self.assertEqual(description["profile"]["years"], 3)
-        self.assertEqual(description["observations"]["size"], 135)
-        self.assertEqual(description["actions"]["size"], 9)
+    def test_demonstration_never_discovers_or_loads_offline_models(self):
+        offline = Path(self.temp.name) / "offline"
+        offline.mkdir()
+        (offline / "trained.json").write_text('{"algorithm": "dqn", "feature_version": 3}')
+        (offline / "trained.zip").write_bytes(b"offline placeholder")
+        with patch.dict(os.environ, {"PRIDELOGIX_MODELS": str(offline)}):
+            app = create_app(Path(self.temp.name) / "isolated.db", daily_refresh=False)
+            with TestClient(app) as client:
+                self.assertEqual(client.get("/api/policy").json()["available"], ["astar"])
+                self.assertEqual(client.post("/api/policy", json={"name": "trained"}).status_code, 422)
+                self.assertEqual(client.get("/api/training").status_code, 404)
+                self.assertIn("Warehouse schedule", client.get("/").text)
+
+    def test_existing_learned_schedule_is_rebuilt_on_astar_startup(self):
+        self.client.post("/api/bookings", json=job("cached").model_dump(mode="json"))
+        store = self.app.state.store
+        day = self.client.get(f"/api/calendar?date={DAY}&view=daily").json()["days"][0]
+        day.update(policy="old-dqn", assignments=[])
+        with store.connection(write=True) as connection:
+            connection.execute("UPDATE schedules SET payload = ? WHERE day = ?", (json.dumps(day), DAY.isoformat()))
+        with TestClient(create_app(store.db, daily_refresh=False)) as restarted:
+            rebuilt = restarted.get(f"/api/calendar?date={DAY}&view=daily").json()["days"][0]
+            self.assertEqual(rebuilt["policy"], "astar")
+            self.assertEqual(rebuilt["assignments"][0]["booking_id"], "cached")
 
     def test_conditions_trigger_replanning_and_policy_failure_preserves_schedule(self):
         self.client.post("/api/bookings", json=job("a").model_dump(mode="json"))
