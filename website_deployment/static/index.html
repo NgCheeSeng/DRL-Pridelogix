@@ -3,17 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Warehouse schedule | Pridelogix</title>
+  <title>PrideLogix | Inbound Operations</title>
   <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/calendar.js" defer></script>
+  <script type="module" src="/static/calendar.js"></script>
 </head>
 <body>
   <header class="masthead">
-    <div class="masthead-inner"><span class="brand">PRIDELOGIX</span><span class="site">Warehouse operations</span><a href="/docs">Booking API ↗</a></div>
+    <div class="masthead-inner"><span class="brand">PrideLogix</span><span class="site">Inbound Operations</span><span class="simulation">V4.1 · Supervised simulation</span></div>
   </header>
   <main>
     <div class="title-row">
-      <div><h1>Warehouse schedule</h1><p>Dock and crew planning · Malaysia time · A* baseline</p></div>
+      <div><h1>Warehouse schedule</h1><p>Asia/Kuala_Lumpur · MYT</p></div>
+      <div class="title-actions" id="manager-actions" hidden>
+        <button type="button" id="edit-roster">Edit roster</button>
+        <button type="button" class="primary" id="add-request">New request</button>
+      </div>
     </div>
     <p id="status" role="status" class="status" hidden></p>
     <section class="calendar-shell" aria-label="Schedule calendar">
@@ -30,12 +34,108 @@
         </div>
       </header>
       <div class="calendar-bar"><h2 id="period"></h2><span id="summary"></span></div>
+      <p id="manager-notice" role="status" class="manager-notice" hidden></p>
+      <section class="manager-panel gate-panel" aria-labelledby="gate-title">
+        <header class="work-header">
+          <h3 id="gate-title">Inbound orders</h3>
+          <div class="switcher" aria-label="Filter inbound orders">
+            <button id="gate-all" type="button" aria-pressed="true">All orders</button>
+            <button id="gate-arrived" type="button" aria-pressed="false">Arrived today</button>
+          </div>
+        </header>
+        <div class="gate-counts">
+          <div><strong id="gate-expected">–</strong>Expected</div>
+          <div><strong id="gate-count">–</strong>Arrived</div>
+          <div><strong id="gate-active">–</strong>In service</div>
+        </div>
+        <p class="muted">Mark the driver at the gate. You choose the next order and crew.</p>
+        <ol id="inbound-list" aria-label="Manager's inbound work list"></ol>
+        <template id="inbound-row">
+          <li class="inbound-row">
+            <div><strong data-ref></strong><small data-load></small><small data-due></small></div>
+            <div class="gate-time"><strong data-time></strong><small data-status></small></div>
+            <button type="button" data-progress></button>
+          </li>
+        </template>
+      </section>
       <div id="calendar" aria-busy="true"></div>
-      <footer class="legend"><span class="inbound">Inbound unload</span><span class="outbound">Outbound load</span><span class="buffer">Buffer</span><span class="risk">At risk</span></footer>
+      <footer class="legend"><span class="setup-key">Setup</span><span class="inbound">Unloading</span><span class="closeout-key">Closeout</span><span class="buffer">Release buffer</span><span class="outbound">Outbound</span></footer>
     </section>
+
+    <section id="workspace" class="workspace" hidden aria-labelledby="workspace-title">
+      <header class="workspace-header">
+        <div><h2 id="workspace-title">Shift workspace</h2><p id="workspace-day"></p></div>
+        <button type="button" id="refresh-manager">Refresh shift</button>
+      </header>
+      <section class="manager-panel staffing-panel" aria-labelledby="staffing-title">
+        <header class="work-header">
+          <h3 id="staffing-title">Daily staffing</h3>
+          <span class="state" id="staff-source">PPO+ · checking</span>
+        </header>
+        <p id="staffing-summary" role="status">Select a date to review staffing.</p>
+        <div class="staffing-toolbar">
+          <button type="button" id="staff-commit">Review commitment</button>
+          <label>Absent <input id="staff-absent" type="number" min="0" max="32" value="0" required></label>
+          <label>Reserves available <input id="staff-offered" type="number" min="0" max="32" value="0" required></label>
+          <button type="button" id="staff-revise">Review reserve call</button>
+          <button type="button" id="staff-actual" hidden>Correct attendance</button>
+        </div>
+        <div class="reserve-line">
+          <span id="pool-summary"></span>
+          <button type="button" id="staff-pool" disabled>Book next week's pool</button>
+        </div>
+        <details>
+          <summary>Decision history and monthly outlook</summary>
+          <button type="button" id="staff-forecast">Review monthly file</button>
+          <div id="staffing-history"></div>
+        </details>
+      </section>
+      <details class="manager-panel resources-panel">
+        <summary>Roster and optional appointment guidance</summary>
+        <div class="shift-grid">
+          <section aria-labelledby="roster-title">
+            <h3 id="roster-title">Crew and unloading bays</h3><div id="roster-content"></div>
+          </section>
+          <section aria-labelledby="dispatch-title">
+            <h3 id="dispatch-title">Booking guidance</h3><div id="dispatch-content"></div>
+          </section>
+        </div>
+      </details>
+      <section class="manager-panel" aria-labelledby="work-title">
+        <header class="work-header">
+          <h3 id="work-title">Shift work</h3>
+          <div class="switcher workspace-switcher" role="group" aria-label="Shift work view">
+            <button type="button" id="show-opening" aria-pressed="true">Opening plan</button>
+            <button type="button" id="show-requests" aria-pressed="false">Requests</button>
+            <button type="button" id="show-bookings" aria-pressed="false">Bookings</button>
+          </div>
+        </header>
+        <div id="manager-content" aria-busy="true"></div>
+      </section>
+    </section>
+
     <section id="deferred" class="reviews" hidden aria-labelledby="reviews-heading">
       <h2 id="reviews-heading">Needs review</h2><ul id="review-list"></ul>
     </section>
   </main>
+
+  <dialog id="reschedule-dialog" aria-labelledby="reschedule-title">
+    <form method="dialog">
+      <header class="dialog-header"><h2 id="reschedule-title">Reschedule review</h2><button type="submit">Close</button></header>
+      <p id="reschedule-caption"></p>
+      <div id="reschedule-content"></div>
+      <p id="reschedule-status" class="muted" role="status"></p>
+    </form>
+  </dialog>
+
+  <dialog id="manager-dialog" aria-labelledby="dialog-title">
+    <form id="manager-form">
+      <header class="dialog-header"><h2 id="dialog-title"></h2><button id="close-dialog" type="button" aria-label="Close dialog">×</button></header>
+      <p id="dialog-context" class="muted"></p>
+      <div id="dialog-error" class="form-error" role="alert" tabindex="-1" hidden></div>
+      <div id="dialog-fields" class="form-grid"></div>
+      <footer class="dialog-footer"><button id="cancel-dialog" type="button">Cancel</button><button id="submit-dialog" class="primary" type="submit">Save</button></footer>
+    </form>
+  </dialog>
 </body>
 </html>

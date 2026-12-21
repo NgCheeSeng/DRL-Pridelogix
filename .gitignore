@@ -24,3 +24,10 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+/results/
+/catboost_info/
+**/.ipynb_checkpoints/
+
+# Local browser diagnostic log
+/debug.log

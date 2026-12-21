@@ -1,33 +1,33 @@
-# PrideLogix Warehouse Scheduler
+# PrideLogix · Inbound staffing research
 
-This repository has an offline inbound scheduling study and an independent A* calendar demonstration.
+How many people should the manager commit at closing, and how many reserves should they call at 08:00? V4 studies that decision on one inbound bay. A container should reach stock visibility within 48 elapsed hours of its gate arrival. Lorry drivers leave when unloading ends.
 
-| Directory | Purpose |
-| --- | --- |
-| [model](model/) | Seeded simulator, booking recommendations, dispatch, baselines, and PPO and DQN training |
-| [website_deployment](website_deployment/) | FastAPI, SQLite, and the daily and weekly A* calendar |
+[Study and results](plans/README.md) · [Play the warehouse game](plans/06-warehouse-for-kids.md) · [Manager workspace](docs/pridelogix-integration.md) · [Verification and recovery](docs/v4-verification.md)
 
-## Run the offline study
+## Reproduce on Windows
 
-Use Python 3.12.
+Use Python 3.12. The project separates local data, experimental evidence and the manager database. Supply a fresh directory for each dataset or run. The full experiment trains 20 candidates and can take considerable CPU time.
 
-```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python -m model.experiment simulate
-.venv/bin/python -m model.experiment baseline
-.venv/bin/python -m model.experiment train --jobs 4
-.venv/bin/python -m model.experiment evaluate --jobs 4
-.venv/bin/python -m unittest discover -s tests -v
+```powershell
+py -3.12 -m venv .venv
+$python = '.\.venv\Scripts\python.exe'
+& $python -m pip install -r requirements-dev.txt
+& $python -m pip check
+& $python -B -m unittest discover -s tests -v
+$stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
+$data = "data/synthetic/v4-$stamp"
+$run = "results/inbound-staffing-v4/$stamp"
+& $python -B -m model.staffing_v4.data build --config config/synthetic.toml --output $data
+& $python -B -m model.staffing_v4.data verify --dataset $data
+& $python -B -m model.staffing_v4.experiment --mode quick --dataset $data --output "$run-quick"
+& $python -B -m model.staffing_v4.experiment --verify "$run-quick"
+& $python -B -m model.staffing_v4.experiment --mode full --dataset $data --workers 4 --output $run
+& $python -B -m model.staffing_v4.experiment --verify $run
+& $python -B -m notebooks.verify $run
 ```
 
-See the [model guide](model/README.md) and the [five stage checks](model/plans/README.md). Evaluation exports offline policy archives and their manifests under `model/models/inbound/`. Benchmark results are under `model/results/`.
+Stop on a nonzero exit. Notebook views take a verified run via `PRIDELOGIX_RUN`. Keep the dataset and result bundle together. The protocol records the original absolute dataset path. Never publish operational exports or private model files.
 
-## Run the A* calendar demonstration
+## Manager prototype
 
-```sh
-docker compose up --build --wait
-docker compose exec warehouse python -m pridelogix seed-demo
-```
-
-Open the [calendar](http://localhost:8000). For a native run, start `.venv/bin/python -m pridelogix serve` and seed it from a second shell. The web image contains the calendar code and SQLite configuration. Offline policies are stored separately for future testing.
+Use an explicit new demonstration path, for example `$env:PRIDELOGIX_DB = 'data/operational/demo.db'`, then run `python -B -m pridelogix serve --host 127.0.0.1`. The manager approves any staffing choice. Offline policies cannot edit the roster. The application uses its existing deterministic appointment planner. The research environment evaluates one inbound bay. No deployment or three-bay study is included.

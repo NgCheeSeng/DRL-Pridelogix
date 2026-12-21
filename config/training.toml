@@ -1,0 +1,8 @@
+seeds = [11,12,13,14,15]
+full_steps = 96000
+quick_steps = 960
+week_seed = 14301
+week = "2026-02-02"
+cost = 6
+reserve_weight = 1.25
+stress_closures = ["2026-03-13","2026-03-14"]

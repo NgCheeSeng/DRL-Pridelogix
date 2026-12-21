@@ -1,0 +1,17 @@
+customers = 24
+entrants = 4
+rates = [2.35, 1.40, 1.10, 0.55]
+season = [0.95,0.76,0.92,0.98,1.0,0.94,0.80,0.95,1.05,1.15,1.30,1.38]
+disruption = 0.10
+reserve = [0.20,0.35,0.30,0.10,0.05]
+cancel = 0.055
+customs = 0.06
+overload = 1.6
+[seeds]
+training = [14101,14102,14103]
+validation = [14201,14202]
+evaluation = [14301,14302,14303,14304,14305]
+confirmation = [15301,15302,15303,15304,15305]
+smoke_train = [16001]
+smoke_val = [16002]
+smoke_test = [16003]
