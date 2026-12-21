@@ -1,0 +1,18 @@
+alpha = 0.65
+yard = 3
+max_headcount = 10
+closures = []
+lorry_bonus = 60
+risk_bonus = 120
+overdue_bonus = 240
+risk_minutes = 60
+deadline = 2880
+grid = 15
+weekday_close = 1080
+saturday_close = 960
+open_minute = 480
+pickup = [60, 240]
+# Four-worker minutes. Validated against the public manager estimates.
+loose = [[150,225,300],[270,390,510],[300,435,570]]
+palletised = [60,105,150]
+lorry = [[45,60,90],[75,105,150]]

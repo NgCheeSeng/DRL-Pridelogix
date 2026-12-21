@@ -1,37 +1,33 @@
-# Pridelogix Warehouse Scheduler
+# PrideLogix · Inbound staffing research
 
-A local demo that turns JSON bookings and warehouse updates into buffered dock and crew schedules. The dashboard shows daily and weekly views and lets you switch between A*, PPO, and DQN without restarting the app.
+How many people should the manager commit at closing, and how many reserves should they call at 08:00? V4 studies that decision on one inbound bay. A container should reach stock visibility within 48 elapsed hours of its gate arrival. Lorry drivers leave when unloading ends.
 
-## Run with Docker
+[Study and results](plans/README.md) · [Play the warehouse game](plans/06-warehouse-for-kids.md) · [Manager workspace](docs/pridelogix-integration.md) · [Verification and recovery](docs/v4-verification.md)
 
-```sh
-docker compose up --build --wait
-docker compose exec warehouse python -m pridelogix seed-demo
+## Reproduce on Windows
+
+Use Python 3.12. The project separates local data, experimental evidence and the manager database. Supply a fresh directory for each dataset or run. The full experiment trains 20 candidates and can take considerable CPU time.
+
+```powershell
+py -3.12 -m venv .venv
+$python = '.\.venv\Scripts\python.exe'
+& $python -m pip install -r requirements-dev.txt
+& $python -m pip check
+& $python -B -m unittest discover -s tests -v
+$stamp = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
+$data = "data/synthetic/v4-$stamp"
+$run = "results/inbound-staffing-v4/$stamp"
+& $python -B -m model.staffing_v4.data build --config config/synthetic.toml --output $data
+& $python -B -m model.staffing_v4.data verify --dataset $data
+& $python -B -m model.staffing_v4.experiment --mode quick --dataset $data --output "$run-quick"
+& $python -B -m model.staffing_v4.experiment --verify "$run-quick"
+& $python -B -m model.staffing_v4.experiment --mode full --dataset $data --workers 4 --output $run
+& $python -B -m model.staffing_v4.experiment --verify $run
+& $python -B -m notebooks.verify $run
 ```
 
-Open the [dashboard](http://localhost:8000) or [API explorer](http://localhost:8000/docs). The demo uses synthetic bookings and defaults to a 30-minute buffer. Docker stores SQLite in a named volume and mounts the checkpoints from `models/`.
+Stop on a nonzero exit. Notebook views take a verified run via `PRIDELOGIX_RUN`. Keep the dataset and result bundle together. The protocol records the original absolute dataset path. Never publish operational exports or private model files.
 
-## Run locally
+## Manager prototype
 
-Use Python 3.12.
-
-```sh
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
-python -m pridelogix serve
-```
-
-In a second shell, run `.venv/bin/python -m pridelogix seed-demo`.
-
-## Train and evaluate
-
-```sh
-python -m pridelogix train
-python -m pridelogix evaluate
-python -m unittest discover -s tests -v
-```
-
-On the synthetic benchmark, A* produced lower-cost schedules and DQN planned faster. See the [benchmark summary](results/benchmark-summary.csv) and [learning curves](results/learning-curves.png).
-
-Stage 1 covers buffered scheduling. Adaptive booking limits and a Pridelogix staging integration are planned for Stages 2 and 3.
+Use an explicit new demonstration path, for example `$env:PRIDELOGIX_DB = 'data/operational/demo.db'`, then run `python -B -m pridelogix serve --host 127.0.0.1`. The manager approves any staffing choice. Offline policies cannot edit the roster. The application uses its existing deterministic appointment planner. The research environment evaluates one inbound bay. No deployment or three-bay study is included.

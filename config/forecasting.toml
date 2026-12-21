@@ -1,0 +1,6 @@
+targets = ["request", "arrival"]
+iterations = 45
+depth = 4
+quantiles = [0.1,0.5,0.9]
+min_history = 3
+seed = 741
