@@ -1,4 +1,13 @@
-# V4 · Predictive inbound manpower scheduling
+# PrideLogix research and implementation plans
+
+## V4.2 · Offline inbound booking and staffing
+
+11. [Agreed behaviour and worked examples](11-v4.2-booking-and-staffing.md)
+12. [Six-stage implementation plan, verification and acceptance criteria](12-v4.2-implementation-plan.md)
+
+Start with these two documents for V4.2. They cover the shared local booking calendar, automatic staffing, manager controls and Windows handoff. The earlier plans below preserve the research baseline. V5 and simultaneous unloading remain deferred.
+
+## V4 · Predictive inbound manpower scheduling
 
 The manager commits regular workers at the previous operating close. At opening they learn who attended and can call a limited number of reserves. The experiment asks whether a month-level forecast improves this decision.
 
