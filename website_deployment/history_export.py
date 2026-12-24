@@ -124,8 +124,8 @@ def export_inbound(path: Path, destination: Path) -> dict[str, int]:
     counts = {}
     with engine(path, readonly=True).connect() as sql:
         sql.exec_driver_sql("BEGIN")
-        if sql.exec_driver_sql("PRAGMA user_version").scalar() != 6:
-            raise ValueError("Export requires a migrated v6 copy")
+        if sql.exec_driver_sql("PRAGMA user_version").scalar() < 6:
+            raise ValueError("Export requires a migrated v6+ copy")
         destination.mkdir(parents=True, exist_ok=False)
         for name, query in queries.items():
             result = sql.execute(text(inbound + query)).mappings()

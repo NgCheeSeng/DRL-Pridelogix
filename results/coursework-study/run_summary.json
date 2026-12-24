@@ -1,0 +1,1 @@
+{"K":300265.34236478806,"checksums":61,"conformal_backtests":["normal_train_01","delay_storm_demo"],"elapsed_seconds":1280.2,"out_dir":"D:\\Projects\\DRL-Pridelogix\\results\\coursework-study","seeds":[11,12,13,14,15],"selected":{"dqn-0":"dqn-off-15","dqn-1":"dqn-on-14","ppo-0":"ppo-off-11","ppo-1":"ppo-on-15"},"steps":144000,"train_worlds":10}

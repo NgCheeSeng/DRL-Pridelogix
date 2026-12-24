@@ -1,0 +1,88 @@
+# Expanded XMUM DRL Coursework Study Configuration (Team: DRL-Pridelogix)
+# Preserves the exact v4.two-phase.1 43-feature contract matching Pridelogix-App PPO+.
+
+[dataset]
+base_contract = "v4.exogenous.2"
+customers = 24
+entrants = 4
+rates = [2.35, 1.40, 1.10, 0.55]
+season = [0.95, 0.76, 0.92, 0.98, 1.0, 0.94, 0.80, 0.95, 1.05, 1.15, 1.30, 1.38]
+disruption = 0.10
+reserve = [0.20, 0.35, 0.30, 0.10, 0.05]
+cancel = 0.055
+customs = 0.06
+overload = 1.6
+
+[splits]
+# 10 training worlds: 8 normal + 2 delay-enriched (domain-randomized for delay resilience)
+training_normal = [24101, 24102, 24103, 24104, 24105, 24106, 24107, 24108]
+training_delay = [24109, 24110]
+
+# 3 validation worlds: 2 normal + 1 delay-enriched (strictly disjoint from training & test)
+validation_normal = [24201, 24202]
+validation_delay = [24203]
+
+# Strictly unseen held-out evaluation & stress cohorts (5 disjoint worlds each)
+evaluation = [24301, 24302, 24303, 24304, 24305]
+delay_storm = [24401, 24402, 24403, 24404, 24405]
+overload_16 = [24501, 24502, 24503, 24504, 24505]
+overload_20 = [24601, 24602, 24603, 24604, 24605]
+compound_shock = [24701, 24702, 24703, 24704, 24705]
+
+[regimes.normal]
+scale = 1.0
+customs = 0.06
+gate_jitter_min = -45
+gate_jitter_max = 122
+disruption = 0.10
+pickup_lag_max = 240
+
+[regimes.delay_enriched]
+scale = 1.15
+customs = 0.20
+gate_jitter_min = 30
+gate_jitter_max = 181
+disruption = 0.15
+pickup_lag_max = 240
+
+[regimes.delay_storm]
+scale = 1.10
+customs = 0.28
+gate_jitter_min = 60
+gate_jitter_max = 241
+disruption = 0.12
+pickup_lag_max = 240
+
+[regimes.overload_16]
+scale = 1.60
+customs = 0.06
+gate_jitter_min = -45
+gate_jitter_max = 122
+disruption = 0.10
+pickup_lag_max = 240
+
+[regimes.overload_20]
+scale = 2.00
+customs = 0.06
+gate_jitter_min = -45
+gate_jitter_max = 122
+disruption = 0.10
+pickup_lag_max = 240
+
+[regimes.compound_shock]
+scale = 1.60
+customs = 0.25
+gate_jitter_min = 60
+gate_jitter_max = 211
+disruption = 0.25
+pickup_lag_max = 240
+fixed_pickup_lag = 240
+
+[training]
+seeds = [11, 12, 13, 14, 15]
+full_steps = 144000
+smoke_steps = 1920
+curve_record_every_episodes = 10
+week_seed = 24301
+week = "2026-02-02"
+stress_closures = ["2026-03-13", "2026-03-14"]
