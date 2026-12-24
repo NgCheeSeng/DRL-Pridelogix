@@ -1,0 +1,51 @@
+{
+  "contract": "pridelogix.forecast.backtest.1",
+  "generated_at": "2026-12-23T18:03:59+00:00",
+  "limitations": [
+    "Synthetic/local history cannot establish real customer behaviour.",
+    "25 months of history provide only one full final test month (2027-01) after 24 months of history; a single calendar sequence cannot establish annual reliability.",
+    "Report empirical P90 coverage transparently; uncalibrated intervals must not be treated as a 90% operational guarantee."
+  ],
+  "mode": "full",
+  "month_count": 24,
+  "months_covered": [
+    "2025-01",
+    "2025-02",
+    "2025-03",
+    "2025-04",
+    "2025-05",
+    "2025-06",
+    "2025-07",
+    "2025-08",
+    "2025-09",
+    "2025-10",
+    "2025-11",
+    "2025-12",
+    "2026-01",
+    "2026-02",
+    "2026-03",
+    "2026-04",
+    "2026-05",
+    "2026-06",
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11",
+    "2026-12"
+  ],
+  "peak_rule": "required_workers > roster_cap",
+  "quantity_duration_check": {
+    "carton_duration_pearson_r": -0.0182,
+    "carton_duration_samples": 510,
+    "known_actual_counts": 1026,
+    "known_estimate_counts": 1106,
+    "note": "Shared vehicle+cargo public duration estimates retained until company stage-duration calibration validates a quantity multiplier.",
+    "pallet_duration_pearson_r": 0.011,
+    "pallet_duration_samples": 516,
+    "quantity_multiplier_applied": false,
+    "total_inbound_requests": 1106
+  },
+  "source": "D:\\Projects\\DRL-Pridelogix\\data\\importable_sqlite\\demo_delay_storm_24401.sqlite",
+  "source_sha256": "94073a346d55075622c7bb22b4b36490bf425efbc49006acc7bfed4f0f28fc23"
+}

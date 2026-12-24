@@ -111,22 +111,29 @@ def cancel(service, identifier, body, key):
     def resolve(raw):
         from .manager_service import request_row
         req = request_row(raw, identifier)
-        day = raw.execute("SELECT day FROM bookings WHERE id=?", (identifier,)).fetchone()
+        bk_id = req.get("booking_id") or identifier
+        day = raw.execute("SELECT day FROM bookings WHERE id=?", (bk_id,)).fetchone()
         return day[0] if day else req["requested_day"], req
 
     def apply(sql, day, req, now):
-        params = dict(id=identifier, now=utc(now), reason=body.reason, day=day)
+        bk_id = req.get("booking_id") or identifier
+        params = dict(id=identifier, bk_id=bk_id, now=utc(now), reason=body.reason, day=day)
         if (req["direction"] != "inbound" or req["status"] in ("cancelled", "declined")
-                or sql.scalar(text("SELECT 1 FROM manager_events WHERE booking_id=:id"), params)
-                or sql.scalar(text("SELECT 1 FROM yard_events WHERE booking_id=:id"), params)
-                or sql.scalar(text("SELECT 1 FROM service_segments WHERE booking_id=:id"), params)):
+                or sql.scalar(text("SELECT 1 FROM manager_events WHERE booking_id=:bk_id"), params)
+                or sql.scalar(text("SELECT 1 FROM yard_events WHERE booking_id=:bk_id"), params)
+                or sql.scalar(text("SELECT 1 FROM service_segments WHERE booking_id=:bk_id"), params)):
             raise ManagerError("invalid_transition", "Only pending inbound work may be cancelled")
         sql.execute(text("""INSERT INTO manager_request_outcomes
             (request_id,outcome,target_day,reason_code,reason,recorded_at,effective_at)
             VALUES (:id,'cancelled',:day,'manager_cancel',:reason,:now,:now)"""), params)
-        sql.execute(text("DELETE FROM manager_claims WHERE booking_id=:id"), params)
+        sql.execute(text("DELETE FROM manager_claims WHERE booking_id=:bk_id"), params)
         sql.execute(text("UPDATE manager_requests SET revision=revision+1 WHERE id=:id"), params)
-        return {"request_id": identifier, "status": "cancelled"}, {req["requested_day"]}
+        raw_conn = sql.connection.driver_connection
+        from pridelogix.backend.history.runtime import bump_change_version
+        from pridelogix.backend.operations import promote_waitlist_for_day
+        promoted = promote_waitlist_for_day(raw_conn, date.fromisoformat(day), now.astimezone(LOCAL_TZ))
+        bump_change_version(raw_conn, now.astimezone(LOCAL_TZ), f"cancelled:{identifier}")
+        return {"request_id": identifier, "status": "cancelled", "promoted_waitlist": promoted}, {req["requested_day"]}
     return service.command("cancel", identifier, body, key, resolve, apply, mapped=True)
 
 
@@ -274,7 +281,7 @@ def review(sql, day, now, phase, absent=0, offered=0, rules=None):
         if len(arrivals) == 1 and MINIMUM <= cap <= 10:
             try:
                 # The small web image has no training stack. Fall back honestly when absent.
-                from model.staffing_v41.advisor import CHECKPOINT, suggest
+                from model.staffing.policy import CHECKPOINT, suggest
                 suggestion, observation = suggest(sql, inputs, arrivals[0], rules, now, minimum, limit)
                 inputs.update(observation=observation, checkpoint_sha=CHECKPOINT)
                 key = digest([key, CHECKPOINT, minimum, limit, suggestion])

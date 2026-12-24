@@ -73,7 +73,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(day["days"][0]["assignments"]), 1)
         self.assertEqual(len(week["days"]), 7)
         self.assertEqual(day["days"][0], week["days"][0])
-        self.assertIn("Warehouse schedule", self.client.get("/").text)
+        self.assertIn("PrideLogix", self.client.get("/").text)
 
     def test_demonstration_never_discovers_or_loads_offline_models(self):
         offline = Path(self.temp.name) / "offline"
@@ -86,7 +86,7 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(client.get("/api/policy").json()["available"], ["astar"])
                 self.assertEqual(client.post("/api/policy", json={"name": "trained"}).status_code, 422)
                 self.assertEqual(client.get("/api/training").status_code, 404)
-                self.assertIn("Warehouse schedule", client.get("/").text)
+                self.assertIn("PrideLogix", client.get("/").text)
 
     def test_existing_learned_schedule_is_rebuilt_on_astar_startup(self):
         self.client.post("/api/bookings", json=job("cached").model_dump(mode="json"))

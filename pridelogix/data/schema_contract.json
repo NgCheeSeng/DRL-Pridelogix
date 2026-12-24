@@ -1,0 +1,38 @@
+{
+  "contract": "pridelogix.history.1",
+  "schema_version": 1,
+  "timezone": "Asia/Kuala_Lumpur",
+  "scope": "inbound",
+  "expected_full_months": [
+    "2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06",
+    "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12",
+    "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06",
+    "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12",
+    "2027-01"
+  ],
+  "enums": {
+    "vehicle_type": ["container", "lorry"],
+    "vehicle_format": {
+      "container": ["20ft", "40ft", "40ft_high_cube"],
+      "lorry": ["truck_lorry"]
+    },
+    "cargo_unit": {
+      "loose": "cartons",
+      "palletised": "pallets"
+    },
+    "arrival_preference": ["morning", "afternoon", "not_sure"],
+    "mixed_load": ["yes", "no", "unknown"],
+    "crew_stage": ["setup", "unloading", "checking", "putaway", "buffer"],
+    "yard_outcome": [
+      "unloading_finish", "checking_start", "putaway_finish",
+      "stock_visible", "driver_departure", "container_dropoff", "empty_collection"
+    ]
+  },
+  "tables": [
+    "metadata", "customers", "customer_aliases", "customer_preferences",
+    "calendar_events", "weekly_roster_defaults", "roster_overrides",
+    "worker_profiles", "workforce_attendance", "reserve_pools",
+    "staffing_decisions", "requests", "request_events", "arrivals",
+    "cargo_quantities", "crew_intervals", "yard_outcomes"
+  ]
+}

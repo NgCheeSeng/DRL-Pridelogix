@@ -16,7 +16,7 @@ from sqlalchemy.pool import NullPool
 
 from .migrations import migrate
 
-LATEST_VERSION = 6
+LATEST_VERSION = 7
 
 
 def engine(path, *, readonly=False):

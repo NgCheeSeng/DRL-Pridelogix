@@ -2,7 +2,7 @@ import json
 import sqlite3
 from collections import defaultdict
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
 from sqlalchemy import text
@@ -716,6 +716,44 @@ class ManagerService:
             occurred = now if quick else body.occurred_at.astimezone(LOCAL_TZ)
             if occurred.date().isoformat() != day or occurred > now:
                 raise ManagerError("invalid_observation_time", "Record an actual time on the committed day, at or before now", 422)
+            if body.event == "arrival":
+                now_utc = now.astimezone(timezone.utc).isoformat(timespec="microseconds")
+                future_rows = connection.execute(
+                    """SELECT id, event, occurred_at, written_at, payload FROM manager_events
+                       WHERE booking_id = ? AND (julianday(occurred_at) > julianday(?) OR julianday(written_at) > julianday(?))""",
+                    (identifier, now_utc, now_utc),
+                ).fetchall()
+                if future_rows:
+                    req_row = connection.execute(
+                        "SELECT id FROM manager_requests WHERE booking_id = ? LIMIT 1",
+                        (identifier,),
+                    ).fetchone()
+                    if req_row:
+                        connection.execute(
+                            """INSERT INTO request_revisions(request_id, revision, kind, snapshot, effective_at, recorded_at)
+                               SELECT ?, COALESCE(MAX(revision), 0) + 1, 'historical_arrival_archived', ?, ?, ?
+                               FROM request_revisions WHERE request_id = ?""",
+                            (
+                                req_row[0],
+                                encode([
+                                    {
+                                        "event": r[1],
+                                        "historical_occurred_at": r[2],
+                                        "historical_written_at": r[3],
+                                        "payload": r[4],
+                                    }
+                                    for r in future_rows
+                                ]),
+                                now_utc,
+                                now_utc,
+                                req_row[0],
+                            ),
+                        )
+                    connection.execute(
+                        """DELETE FROM manager_events
+                           WHERE booking_id = ? AND (julianday(occurred_at) > julianday(?) OR julianday(written_at) > julianday(?))""",
+                        (identifier, now_utc, now_utc),
+                    )
             events = progress(connection, day)
             observed = events[identifier]
             if NEXT.get(state(observed)) != body.event:

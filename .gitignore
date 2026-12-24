@@ -16,6 +16,13 @@ __pycache__/
 *.sqlite-*
 *.sqlite3
 *.sqlite3-*
+!database/templates/PrideLogix-operations-log-template.sqlite
+!submission/DRL-Pridelogix/code_and_artifacts/demo_sqlite/*.sqlite
+/database/backups/
+/database/imports/
+/database/logs/
+/database/models/
+/database/pridelogix.instance.json
 
 # Local checkpoint and training output
 /model/results/training/
@@ -25,9 +32,17 @@ __pycache__/
 # macOS
 .DS_Store
 
-/results/
+/results/*
+!/results/coursework-study/
 /catboost_info/
 **/.ipynb_checkpoints/
 
 # Local browser diagnostic log
 /debug.log
+
+# Frontend dependencies, compiled assets and browser test output
+/pridelogix/frontend/node_modules/
+/pridelogix/frontend/dist/
+/pridelogix/frontend/test-results/
+/pridelogix/frontend/playwright-report/
+/pridelogix/frontend/*.tsbuildinfo
