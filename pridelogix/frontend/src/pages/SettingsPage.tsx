@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArchiveRestore,
   CalendarCheck2,
   CheckCircle2,
   Cpu,
@@ -19,7 +20,7 @@ import { useState, type ChangeEvent, type DragEvent } from "react";
 import { EmptyState, ErrorState, Kpi, LoadingBlock, NoticeBanner, OfflineBanner, PageHeader } from "../components/ui";
 import { api } from "../lib/api";
 import { formatMonth, mytDateTime, plural } from "../lib/format";
-import type { RuntimeChangesResponse } from "../lib/schemas";
+import type { LocalBackupItem, RuntimeChangesResponse } from "../lib/schemas";
 import { useManagerAction, type Notice } from "./manager/useManagerAction";
 
 interface SettingsPageProps {
@@ -27,20 +28,32 @@ interface SettingsPageProps {
   backendOffline: boolean;
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
+}
+
 export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [draggingLog, setDraggingLog] = useState(false);
+  const [draggingBackup, setDraggingBackup] = useState(false);
   const [draggingModel, setDraggingModel] = useState(false);
 
   const statusQuery = useQuery({
     queryKey: ["system-status"],
     queryFn: api.getSystemStatus,
   });
+  const backupsQuery = useQuery({
+    queryKey: ["system-backups"],
+    queryFn: api.getBackups,
+  });
   const modelsQuery = useQuery({
     queryKey: ["system-models"],
     queryFn: api.getModels,
   });
   const sys = statusQuery.data;
+  const backupsData = backupsQuery.data;
   const models = modelsQuery.data;
   const activePolicyName = sys?.policy.active && sys.policy.active !== "booking-only" ? sys.policy.active : "DRL";
   const { mutate: run, isPending } = useManagerAction(setNotice);
@@ -63,6 +76,49 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
     });
   };
 
+  const processBackupUpload = (file: File) => {
+    if (
+      !window.confirm(
+        `Restore database from "${file.name}"?\n\nPrideLogix will automatically save a pre-restore safety backup of your current database before restoring.`
+      )
+    ) {
+      return;
+    }
+    run(async () => {
+      const res = await api.uploadRestoreBackup(file);
+      const safetyNote = res.safety_backup_filename
+        ? ` Safety backup saved as ${res.safety_backup_filename}.`
+        : "";
+      return {
+        change: "backup-restore",
+        text: `Restored database from ${res.source_name} (${plural(res.summary.bookings, "booking")}, ${plural(res.summary.requests, "request")}).${safetyNote}`,
+      };
+    });
+  };
+
+  const handleRestoreSavedBackup = (item: LocalBackupItem) => {
+    const countText = item.summary
+      ? `${plural(item.summary.bookings, "booking")}, ${plural(item.summary.requests, "request")}`
+      : "saved snapshot";
+    if (
+      !window.confirm(
+        `Restore database from "${item.filename}" (${countText})?\n\nPrideLogix will automatically save a pre-restore safety backup of your current database before restoring.`
+      )
+    ) {
+      return;
+    }
+    run(async () => {
+      const res = await api.restoreLocalBackup(item.filename);
+      const safetyNote = res.safety_backup_filename
+        ? ` Safety backup saved as ${res.safety_backup_filename}.`
+        : "";
+      return {
+        change: "backup-restore",
+        text: `Restored database from ${res.source_name} (${plural(res.summary.bookings, "booking")}, ${plural(res.summary.requests, "request")}).${safetyNote}`,
+      };
+    });
+  };
+
   const processModelFile = (file: File) => {
     run(async () => {
       const res = await api.uploadModelFile(file);
@@ -80,6 +136,13 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
     processLogFile(file);
   };
 
+  const handleBackupUploadChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    processBackupUpload(file);
+  };
+
   const handleModelUploadChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -93,6 +156,14 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
     if (isPending || backendOffline) return;
     const file = e.dataTransfer.files?.[0];
     if (file) processLogFile(file);
+  };
+
+  const handleBackupDrop = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setDraggingBackup(false);
+    if (isPending || backendOffline) return;
+    const file = e.dataTransfer.files?.[0];
+    if (file) processBackupUpload(file);
   };
 
   const handleModelDrop = (e: DragEvent<HTMLLabelElement>) => {
@@ -143,7 +214,8 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
     run(async () => {
       const backup = await api.createBackup();
       return {
-        text: `Local SQLite backup saved to ${backup.backup_path} (SHA-256 ${backup.sha256.slice(0, 12)}…).`,
+        change: "backup-create",
+        text: `Local SQLite backup saved to ${backup.filename ?? backup.backup_path} (SHA-256 ${backup.sha256.slice(0, 12)}…).`,
       };
     });
 
@@ -159,7 +231,7 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
     <main className="page-main">
       <PageHeader
         title="Operations settings"
-        description="Import validated warehouse operations logs (.sqlite), hot-plug verified DRL staffing models (MaskablePPO / MaskableDoubleDQN), manage local SQLite backups, and verify solver health."
+        description="Import validated warehouse operations logs (.sqlite), create or restore local SQLite database backups in one click, hot-plug verified DRL staffing models, and verify solver health."
         aside={
           <span className="sync-badge tabular" title="Local change version (live across tabs)">
             <span className={`sync-dot${backendOffline ? " off" : ""}`} aria-hidden="true" />
@@ -171,18 +243,18 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
       <OfflineBanner show={backendOffline} />
       <NoticeBanner notice={notice} onDismiss={() => setNotice(null)} />
 
-      {/* 1. Operations Log Importer & Database Controls */}
+      {/* 1. Operations Log Importer (17-Table Exchange Format) */}
       <section className="panel" aria-labelledby="importer-title">
         <div className="panel-header">
           <div>
             <h2 id="importer-title">
               <Upload size={16} aria-hidden="true" className="h-icon" />
-              Operations log importer &amp; database controls
+              Operations log importer (17-table exchange file)
             </h2>
             <p>
-              Uploaded logs are validated against the PrideLogix schema contract, archived under{" "}
-              <code>database/imports/</code>, and automatically publish causal monthly forecasts for{" "}
-              {activePolicyName}.
+              Import historical warehouse logs (such as a populated template file). Validated against the schema
+              contract, archived under <code>database/imports/</code>, and automatically publishes causal monthly
+              forecasts for {activePolicyName}.
             </p>
           </div>
         </div>
@@ -201,9 +273,9 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
           </span>
           <span className="dropzone-copy">
             <strong>{isPending ? "Processing request…" : "Import operations log (.sqlite)"}</strong>
-            <span>Drop a PrideLogix SQLite history file here, or click to browse this PC.</span>
+            <span>Drop a PrideLogix 17-table operations log file here, or click to browse this PC.</span>
           </span>
-          <span className="btn primary sm">Choose .sqlite file</span>
+          <span className="btn primary sm">Choose .sqlite log</span>
           <input
             type="file"
             accept=".sqlite,.db"
@@ -231,15 +303,6 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
             <RefreshCw size={15} aria-hidden="true" className={isPending ? "spin" : undefined} />
             Refresh {activePolicyName} forecast
           </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={isPending || backendOffline}
-            onClick={handleBackup}
-          >
-            <Download size={15} aria-hidden="true" />
-            Create local backup
-          </button>
           {sys?.can_shutdown && (
             <button
               type="button"
@@ -254,7 +317,149 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
         </div>
       </section>
 
-      {/* 2. Model, Solver & Database Health Strip */}
+      {/* 2. Database Backups & One-Click Restore (43-Table Runtime Snapshot) */}
+      <section className="panel" aria-labelledby="backups-title">
+        <div className="panel-header compact">
+          <div>
+            <h2 id="backups-title">
+              <ArchiveRestore size={16} aria-hidden="true" className="h-icon" />
+              Database backups &amp; restore
+            </h2>
+            <p>
+              Save or restore full <code>schedule.db</code> snapshots (bookings, rosters, overrides, clients, and model
+              settings) directly in the browser without restarting or handling WAL files. Restoring always saves an
+              automatic <code>pre-restore</code> safety copy first.
+            </p>
+          </div>
+          <div className="model-actions-cell">
+            {backupsData && (
+              <span className="badge neutral tabular">{plural(backupsData.backups.length, "backup")}</span>
+            )}
+            <button
+              type="button"
+              className="btn primary sm"
+              disabled={isPending || backendOffline}
+              onClick={handleBackup}
+            >
+              <Download size={14} aria-hidden="true" />
+              Create local backup
+            </button>
+          </div>
+        </div>
+
+        <label
+          className={`dropzone model-dropzone${draggingBackup ? " dragging" : ""}${
+            isPending || backendOffline ? " disabled" : ""
+          }`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!isPending && !backendOffline) setDraggingBackup(true);
+          }}
+          onDragLeave={() => setDraggingBackup(false)}
+          onDrop={handleBackupDrop}
+        >
+          <span className="dropzone-icon" aria-hidden="true">
+            <ArchiveRestore size={20} />
+          </span>
+          <span className="dropzone-copy">
+            <strong>{isPending ? "Verifying & restoring backup…" : "Restore from backup file (.sqlite)"}</strong>
+            <span>
+              Drop a PrideLogix database backup (e.g. <code>schedule-YYYYMMDDTHHMMSSZ.sqlite</code>) from any folder
+              or USB drive, or restore a saved backup from the list below.
+            </span>
+          </span>
+          <span className="btn sm">Choose backup .sqlite</span>
+          <input
+            type="file"
+            accept=".sqlite,.db"
+            disabled={isPending || backendOffline}
+            onChange={handleBackupUploadChange}
+            className="sr-only"
+          />
+        </label>
+
+        {backupsQuery.isPending ? (
+          <LoadingBlock rows={2} height={40} label="Scanning local database backups…" />
+        ) : backupsQuery.isError || !backupsData ? (
+          <ErrorState
+            title="Could not load local backups."
+            error={backupsQuery.error}
+            onRetry={() => void backupsQuery.refetch()}
+          />
+        ) : backupsData.backups.length === 0 ? (
+          <EmptyState icon={Database} title="No local backups saved yet.">
+            Click <strong>Create local backup</strong> above to save an atomic snapshot under{" "}
+            <code>database/backups/</code>.
+          </EmptyState>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table dense tabular">
+              <thead>
+                <tr>
+                  <th>Backup file</th>
+                  <th>Contents</th>
+                  <th className="num">Size</th>
+                  <th>Saved · MYT</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {backupsData.backups.map((bk) => (
+                  <tr key={bk.filename}>
+                    <td>
+                      <strong>{bk.filename}</strong>
+                      <div className="cell-sub">
+                        <span className={`badge ${bk.kind === "pre_restore" ? "neutral" : "info"}`}>
+                          {bk.kind === "pre_restore" ? "Auto safety backup" : "Manual backup"}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      {bk.valid && bk.summary ? (
+                        <>
+                          <strong>{plural(bk.summary.bookings, "booking")}</strong> ·{" "}
+                          {plural(bk.summary.requests, "request")}
+                          <div className="cell-sub">
+                            {plural(bk.summary.customers, "client")} · Schema {bk.summary.alembic_version} (
+                            {bk.summary.table_count} tables)
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-err">{bk.error ?? "Invalid SQLite backup"}</span>
+                      )}
+                    </td>
+                    <td className="num nowrap">{formatFileSize(bk.size_bytes)}</td>
+                    <td className="nowrap">{mytDateTime(bk.modified_at)}</td>
+                    <td className="nowrap">
+                      <div className="model-actions-cell">
+                        <button
+                          type="button"
+                          className="btn sm primary"
+                          disabled={!bk.valid || isPending || backendOffline}
+                          onClick={() => handleRestoreSavedBackup(bk)}
+                        >
+                          <ArchiveRestore size={13} aria-hidden="true" />
+                          Restore
+                        </button>
+                        <a
+                          className="btn sm"
+                          href={`/api/v1/system/backups/${encodeURIComponent(bk.filename)}/download`}
+                          download={bk.filename}
+                          title={`Download ${bk.filename}`}
+                        >
+                          <Download size={13} aria-hidden="true" />
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* 3. Model, Solver & Database Health Strip */}
       <section className="panel" aria-labelledby="health-title">
         <div className="panel-header compact">
           <div>
@@ -315,7 +520,7 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
         )}
       </section>
 
-      {/* 3. DRL Staffing Model Registry (Hot-Plug) */}
+      {/* 4. DRL Staffing Model Registry (Hot-Plug) */}
       <section className="panel" aria-labelledby="models-title">
         <div className="panel-header compact">
           <div>
@@ -495,7 +700,7 @@ export function SettingsPage({ changes, backendOffline }: SettingsPageProps) {
         )}
       </section>
 
-      {/* 4. Imported Operations Logs Ledger */}
+      {/* 5. Imported Operations Logs Ledger */}
       <section className="panel" aria-labelledby="imports-title">
         <div className="panel-header compact">
           <div>

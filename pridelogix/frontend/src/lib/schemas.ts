@@ -740,3 +740,41 @@ export interface ModelMutationResponse {
   smoke_test: { commit_action: number; revise_action: number };
   change_version: number | null;
 }
+
+export interface LocalBackupItem {
+  filename: string;
+  kind: "manual" | "pre_restore";
+  size_bytes: number;
+  modified_at: string;
+  valid: boolean;
+  summary: {
+    alembic_version: string;
+    table_count: number;
+    bookings: number;
+    requests: number;
+    customers: number;
+    imports: number;
+  } | null;
+  error: string | null;
+}
+
+export interface BackupsListResponse {
+  backups_dir: string;
+  backups: LocalBackupItem[];
+}
+
+export interface RestoreBackupResponse {
+  status: string;
+  source_name: string;
+  safety_backup_filename: string | null;
+  safety_backup_path: string | null;
+  summary: {
+    alembic_version: string;
+    table_count: number;
+    bookings: number;
+    requests: number;
+    customers: number;
+    imports: number;
+  };
+  change_version: number;
+}

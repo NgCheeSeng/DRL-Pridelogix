@@ -45,10 +45,12 @@ $profile = Join-Path $env:LOCALAPPDATA ("PrideLogix-Demo-" + [guid]::NewGuid().T
 
 Inside the browser UI, navigate to **Advance Planning** and **Operations Settings** to demonstrate:
 - Past historical operations imported cleanly with zero PII (`Synthetic Client C001..C028`).
-- Live **Hot-Plug DRL model switching** (upload `ppo-on-15.zip` or `dqn-on-14.zip` with zero restart) driving 2-week `PPO+` / `DQN+` staffing commitments + what-if `REVISE` reserve call-ins guarded by OR-Tools CP-SAT.
-- 24-month historical volume trend, next-month warehouse volume (`P10/P50/P90`, `quiet/normal/busy` regime), and 3-tab Client Analysis summaries.
+- Live **Hot-Plug DRL model switching** (upload `ppo-on-15.zip`, `dqn-on-14.zip`, `ppo-off-11.zip`, or `dqn-off-15.zip` directly in **Operations Settings → DRL staffing model (Hot-Plug)** with zero restart—identical to standalone `Pridelogix-App`), driving 2-week `PPO+` / `DQN+` staffing commitments + what-if `REVISE` reserve call-ins guarded by OR-Tools CP-SAT.
+- One-click **Online Database Backup & Restore** (with automatic `pre-restore-*.sqlite` safety snapshots and cross-format HTTP `422` guardrails), 24-month historical volume trend, next-month warehouse volume (`P10/P50/P90`, `quiet/normal/busy` regime), and 3-tab Client Analysis summaries.
 
-## 4. Automated Verification Suite (114 Passing Tests)
+## 4. Automated Core DRL & Governance Verification Suite (45 Passing Tests across 8 Modules)
+
+`DRL-Pridelogix` focuses its test suite on core DRL modeling, Gymnasium contracts, single-bay physics, causal forecasting, OR-Tools CP-SAT safeguards, history exchange, hot-plug model verification, future-arrival archival, and online database backup/restore (standalone desktop UI tests live in `Pridelogix-App`):
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v

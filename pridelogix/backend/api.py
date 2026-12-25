@@ -33,6 +33,7 @@ from .contracts import (
     DateRosterOverride,
     NextWeekRosterUpdate,
     RescheduleCommand,
+    RestoreBackupCommand,
     StaffingOverrideCommand,
     WeeklyRosterUpdate,
 )
@@ -68,6 +69,10 @@ from pridelogix.backend.system_service import (
     import_history_file,
     install_model_bundle_bytes,
     list_installed_models,
+    list_local_backups,
+    resolve_local_backup_path,
+    restore_database_from_bytes,
+    restore_database_from_file,
 )
 from website_deployment.manager_service import ManagerService
 
@@ -83,7 +88,8 @@ def _history_response(importer: Callable[[], dict]) -> dict:
         raise HTTPException(422, {"reason_code": "invalid_history", "message": str(error)}) from error
     if result["status"] == "invalid":
         raise HTTPException(422, {
-            "reason_code": "invalid_history", "message": "History source failed validation",
+            "reason_code": "invalid_history",
+            "message": result.get("hint") or "History source failed validation",
             "validation": result["validation"],
         })
     return result
@@ -263,6 +269,48 @@ def operations_router(
     @router.post("/system/backup")
     def system_backup():
         return create_local_backup(db_path)
+
+    @router.get("/system/backups")
+    def system_backups():
+        return list_local_backups(db_path)
+
+    @router.post("/system/backups/restore")
+    async def system_backup_restore(body: RestoreBackupCommand):
+        def _restore():
+            try:
+                source = resolve_local_backup_path(db_path, body.filename)
+                return restore_database_from_file(db_path, source, service.now(), source_label=source.name)
+            except (ValueError, OSError) as error:
+                raise HTTPException(422, {"reason_code": "invalid_backup", "message": str(error)}) from error
+
+        return await run_in_threadpool(_restore)
+
+    @router.post("/system/backups/restore-upload")
+    async def system_backup_restore_upload(request: Request):
+        filename = request.headers.get("x-filename", "backup.sqlite")
+        data = await request.body()
+        if not data:
+            raise HTTPException(422, {"reason_code": "empty_upload", "message": "No SQLite backup bytes received."})
+
+        def _restore_upload():
+            try:
+                return restore_database_from_bytes(db_path, filename, data, service.now())
+            except (ValueError, OSError) as error:
+                raise HTTPException(422, {"reason_code": "invalid_backup", "message": str(error)}) from error
+
+        return await run_in_threadpool(_restore_upload)
+
+    @router.get("/system/backups/{filename}/download")
+    def system_backup_download(filename: str):
+        try:
+            target = resolve_local_backup_path(db_path, filename)
+        except ValueError as error:
+            raise HTTPException(404, {"reason_code": "backup_not_found", "message": str(error)}) from error
+        return FileResponse(
+            target,
+            media_type="application/vnd.sqlite3",
+            filename=target.name,
+        )
 
     @router.post("/system/import-history")
     def system_import_path(body: ImportHistoryPathRequest):

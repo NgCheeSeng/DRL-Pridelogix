@@ -1,6 +1,7 @@
 import type {
   ArrivalPreference,
   AttendanceResponse,
+  BackupsListResponse,
   BookingConfirmationResponse,
   BookingPayload,
   CargoType,
@@ -17,6 +18,7 @@ import type {
   RescheduleAlternative,
   ResolveGroupPayload,
   ResolveGroupResponse,
+  RestoreBackupResponse,
   RuntimeChangesResponse,
   ShiftWorkResponse,
   SystemStatusResponse,
@@ -299,10 +301,27 @@ export const api = {
   getSystemStatus: () => requestJson<SystemStatusResponse>("/api/v1/system/status"),
 
   createBackup: () =>
-    requestJson<{ backup_path: string; sha256: string; size_bytes: number; created_at: string }>(
+    requestJson<{ filename?: string; backup_path: string; sha256: string; size_bytes: number; created_at: string }>(
       "/api/v1/system/backup",
       { method: "POST" }
     ),
+
+  getBackups: () => requestJson<BackupsListResponse>("/api/v1/system/backups"),
+
+  restoreLocalBackup: (filename: string) =>
+    requestJson<RestoreBackupResponse>("/api/v1/system/backups/restore", {
+      method: "POST",
+      body: JSON.stringify({ filename }),
+    }),
+
+  uploadRestoreBackup: async (file: File) => {
+    const buf = await file.arrayBuffer();
+    return requestJson<RestoreBackupResponse>("/api/v1/system/backups/restore-upload", {
+      method: "POST",
+      headers: { "X-Filename": file.name },
+      body: new Uint8Array(buf),
+    });
+  },
 
   uploadHistoryFile: async (file: File) => {
     const buf = await file.arrayBuffer();
