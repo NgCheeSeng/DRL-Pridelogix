@@ -186,3 +186,7 @@ class ClientMergeCommand(Command):
 class ActivateModelCommand(Command):
     bundle_id: str = Field(min_length=1, max_length=120)
     selector: str | None = Field(None, max_length=120)
+
+
+class RestoreBackupCommand(Command):
+    filename: str = Field(min_length=1, max_length=255)

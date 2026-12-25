@@ -34,8 +34,8 @@ All operational data is stored inside the `database\` subfolder right next to `P
 
 - **Blank log template**: Open **Operations Settings** → click **Download blank template (.sqlite)** (or copy `handoff\PrideLogix-history-template.sqlite`) and populate it following `handoff\README.md`.
 - **Import an operations log**: Open **Operations Settings** → drop or select your `.sqlite` file in **Import operations log (.sqlite)**. PrideLogix validates every table and constraint atomically, archives a copy in `database\imports\`, publishes causal monthly forecasts, and activates live **PPO+** staffing predictions immediately.
-- **Create a backup**: Click **Create local backup** in **Operations Settings**.
-- **Restore a backup**: Click **Exit PrideLogix**, wait for the window to close, copy the backup `.sqlite` over `database\schedule.db` (keeping a safety copy of the old file), and double-click `PrideLogix.exe` again.
+- **Create a backup**: Click **Create local backup** in **Operations Settings → Database backups & restore**.
+- **Restore a backup**: Open **Operations Settings → Database backups & restore** and click **Restore** on any saved local backup (or upload a backup `.sqlite` file from your PC/USB). PrideLogix validates the backup, automatically saves a `pre-restore` safety backup first, and restores `database\schedule.db` live without requiring a restart.
 
 ## 5. Closing Safely
 

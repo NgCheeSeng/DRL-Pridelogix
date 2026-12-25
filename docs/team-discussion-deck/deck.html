@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PrideLogix · XMUM Inbound Staffing DRL Study · Team Discussion Deck</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{
+  --bg:#F5F5F7; --ink:#1D1D1F; --muted:#6E6E73; --faint:#A1A1A6; --line:#D2D2D7; --card:#FFFFFF;
+  --accent:#0071E3; --accent-soft:#E8F0FE; --warn:#D0342C; --warn-soft:#FDECEA;
+  --font:"Inter","Segoe UI","SF Pro Display","Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono","Consolas","SF Mono",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:var(--font);overflow:hidden;-webkit-font-smoothing:antialiased}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(1);transform-origin:center;background:var(--bg)}
+.slide{position:absolute;inset:0;padding:70px 112px 46px;display:none;flex-direction:column}
+.slide.active{display:flex}
+
+/* Editorial header & hairline footer matching reference template */
+.kicker{font-size:19px;font-weight:600;letter-spacing:.13em;color:var(--muted);text-transform:uppercase}
+.kicker b{color:var(--ink);font-weight:700;margin-right:12px}
+h1{font-size:60px;font-weight:700;letter-spacing:-.022em;line-height:1.12;margin-top:14px;color:var(--ink)}
+h1 .thin{font-weight:400;color:var(--muted)}
+h1 .acc{color:var(--accent)}
+.sub{font-size:26px;color:var(--muted);margin-top:12px;font-weight:400;line-height:1.38;max-width:1620px}
+.foot{margin-top:auto;padding-top:15px;border-top:1px solid var(--line);font-size:18.5px;color:var(--muted);line-height:1.35;display:flex;justify-content:space-between;align-items:baseline;gap:24px}
+.foot > span:last-child{white-space:nowrap;flex-shrink:0}
+.foot code{font-family:var(--mono);font-size:17.5px;color:var(--ink)}
+
+/* Slide 1: Editorial decision cover */
+.ed-cover{justify-content:center;padding:88px 112px 72px}
+.ed-cover .kicker{font-size:20px;letter-spacing:.14em}
+.ed-cover h1{font-size:94px;line-height:1.03;letter-spacing:-.03em;margin-top:20px;max-width:1520px}
+.ed-cover .lead{font-size:32px;color:var(--muted);margin-top:26px;line-height:1.42;max-width:1460px}
+.ed-cover .kpi-band{margin-top:48px;padding:34px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);gap:36px}
+.ed-cover .kpi-n{font-size:48px;font-weight:700;letter-spacing:-.02em;color:var(--accent);line-height:1.08}
+.ed-cover .kpi-l{font-size:21px;color:var(--muted);margin-top:10px;line-height:1.35}
+.ed-cover .scope{margin-top:26px;font-size:20px;color:var(--muted);display:flex;justify-content:space-between}
+
+/* Slide 2: Horizontal comparison bar cards */
+.bar-grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:32px;margin:28px 0 22px}
+.bcard{background:var(--card);border-radius:26px;box-shadow:0 10px 36px rgba(0,0,0,.045);padding:42px 48px;display:flex;flex-direction:column;justify-content:center}
+.bcard h3{font-size:34px;font-weight:700;letter-spacing:-.015em}
+.bcard .bsub{font-size:22px;color:var(--muted);margin-top:6px;margin-bottom:28px}
+.brow{display:grid;grid-template-columns:220px 1fr 195px;align-items:center;gap:20px;margin-bottom:18px}
+.brow:last-child{margin-bottom:0}
+.brow .bl{font-size:22px;font-weight:500;color:var(--ink)}
+.brow.hi .bl{color:var(--accent);font-weight:700}
+.brow .bt{height:20px;background:#EBEBF0;border-radius:10px;overflow:hidden}
+.brow .bf{height:100%;border-radius:10px;background:#7C7C82}
+.brow.hi .bf{background:var(--accent)}
+.brow.warn .bf{background:var(--warn)}
+.brow .bv{font-family:var(--mono);font-size:22px;font-weight:600;text-align:right;color:var(--ink)}
+.brow.hi .bv{color:var(--accent);font-weight:700}
+.brow.warn .bv{color:var(--warn)}
+
+/* 3-card pillar layouts (centered & big-numeral variants) */
+.pillars{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin:28px 0 22px}
+.pcard{background:var(--card);border-radius:26px;box-shadow:0 10px 36px rgba(0,0,0,.045);padding:44px 40px;display:flex;flex-direction:column;justify-content:center;text-align:center}
+.pcard .ptag{font-size:18px;font-weight:700;letter-spacing:.12em;color:var(--accent);text-transform:uppercase}
+.pcard .pt{font-size:36px;font-weight:700;letter-spacing:-.015em;margin-top:16px;line-height:1.2}
+.pcard .pd{font-size:23.5px;color:var(--muted);margin-top:16px;line-height:1.45}
+.pcard.left{text-align:left;padding:44px 44px}
+.pcard .pnum{font-size:80px;font-weight:700;letter-spacing:-.03em;color:var(--accent);line-height:1}
+.pcard .pnum small{font-size:36px;color:var(--ink);font-weight:600;margin-left:6px}
+.pcard.left .pt{font-size:28px;margin-top:20px}
+.pcard.left .pd{font-size:22.5px;margin-top:10px}
+
+/* Slide 4: Event-clock split workflow */
+.split-sim{flex:1;min-height:0;display:grid;grid-template-columns:1.42fr 1fr;gap:42px;margin:26px 0 20px;align-items:stretch}
+.split-sim .diagbox{margin:0}
+.vis-col{display:flex;flex-direction:column;justify-content:center}
+.vis-col .vh{font-size:20px;font-weight:600;letter-spacing:.13em;color:var(--muted);text-transform:uppercase;margin-bottom:14px}
+.vis-item{font-size:24.5px;line-height:1.42;color:var(--ink);padding:20px 0;border-bottom:1px solid var(--line)}
+.vis-item:first-of-type{border-top:1px solid var(--line)}
+.vis-item code{font-family:var(--mono);font-size:21px;background:#EBEBF0;padding:2px 7px;border-radius:6px}
+
+/* Formula callout pill (Slide 9) */
+.formula-pill{margin-top:20px;background:var(--accent-soft);border:1px solid rgba(0,113,227,.22);border-radius:18px;padding:18px 28px;font-size:23.5px;color:#0B3C78;line-height:1.38}
+.formula-pill b{color:var(--accent);font-weight:700}
+
+/* Figures & SVGs */
+.fig{flex:1;min-height:0;position:relative;margin:24px 0 20px}
+.fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.fig.card{background:var(--card);border-radius:26px;box-shadow:0 10px 36px rgba(0,0,0,.045)}
+.fig.card img{padding:24px}
+.diagbox{flex:1;min-height:0;position:relative;background:var(--card);border-radius:26px;box-shadow:0 10px 36px rgba(0,0,0,.045);margin:24px 0 20px}
+.diagbox svg{position:absolute;inset:0;width:100%;height:100%}
+.diagbox.pad svg{inset:0;margin:auto;width:calc(100% - 88px);height:calc(100% - 68px)}
+.sv text{font-family:"Inter","Segoe UI","SF Pro Display","Helvetica Neue",Arial,sans-serif}
+.sv .mono{font-family:"JetBrains Mono","Cascadia Mono","Consolas",monospace}
+
+/* Tables */
+.tblwrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;background:var(--card);border-radius:26px;box-shadow:0 10px 36px rgba(0,0,0,.045);padding:30px 48px;margin:24px 0 20px}
+.tbl{width:100%;border-collapse:collapse;font-size:23.5px;text-align:left}
+.tbl th{font-size:18.5px;font-weight:600;color:var(--muted);letter-spacing:.11em;text-transform:uppercase;padding:0 14px 14px;border-bottom:1.5px solid var(--line)}
+.tbl td{padding:15px 14px;border-bottom:1px solid #E5E5EA;line-height:1.36;vertical-align:top}
+.tbl tr:last-child td{border-bottom:none}
+.tbl td:first-child{font-weight:600;color:var(--ink);white-space:nowrap}
+.tbl td.mono{font-family:var(--mono);font-size:22px;white-space:nowrap}
+.tbl tr.hi td{color:var(--accent);font-weight:600;background:rgba(0,113,227,.045)}
+.tbl tr.warn td{color:var(--warn);background:rgba(208,52,44,.04)}
+.tbl.num th,.tbl.num td{text-align:right}
+.tbl.num th:first-child,.tbl.num td:first-child{text-align:left}
+.tbl.num td{font-family:var(--mono);font-size:22.5px;padding:13px 12px;vertical-align:middle}
+.tbl.num td:first-child{font-family:var(--font);font-size:23px}
+.tbl.compact td{padding:11.5px 12px;font-size:22px}
+
+/* Two-column hairlined lists */
+.two{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:68px;margin:26px 0 20px;align-content:center}
+.two .h2{font-size:19px;color:var(--muted);letter-spacing:.13em;text-transform:uppercase;margin-bottom:12px;font-weight:600}
+.two .li{font-size:23.5px;line-height:1.42;padding:15px 0;border-top:1px solid var(--line);color:var(--ink)}
+.two .li:last-child{border-bottom:1px solid var(--line)}
+.two .li b{font-weight:700}
+.two .li code{font-family:var(--mono);font-size:20px;background:#EBEBF0;padding:2px 7px;border-radius:6px}
+.two.dense .li{font-size:21.5px;padding:12px 0;line-height:1.36}
+.two.dense .li code{font-size:18.5px}
+
+/* Slide 23: Two-card Ablation & Forecasting paired view */
+.ab-grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:22px 0 18px}
+.ab-card{background:var(--card);border-radius:26px;box-shadow:0 10px 36px rgba(0,0,0,.045);padding:22px 28px;display:flex;flex-direction:column;min-height:0}
+.ab-head{font-size:18px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted);padding-bottom:10px;border-bottom:1px solid #E5E5EA}
+.ab-head b{color:var(--accent);margin-right:8px}
+.ab-img{flex:1;min-height:0;position:relative;margin:10px 0}
+.ab-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ab-pills{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding-top:12px;border-top:1px solid #E5E5EA}
+.ab-pill{background:#F5F5F7;border-radius:14px;padding:12px 14px}
+.ab-pill .pn{font-family:var(--mono);font-size:23px;font-weight:700;color:var(--accent)}
+.ab-pill.warn .pn{color:var(--warn)}
+.ab-pill .pt{font-size:17.5px;color:var(--muted);margin-top:4px;line-height:1.28}
+.ab-pill .pt b{color:var(--ink)}
+
+/* Slide 25: Bigline decision summary */
+.bigline{flex:1;display:flex;flex-direction:column;justify-content:center;gap:26px;margin:20px 0}
+.bigline .brow-big{font-size:40px;font-weight:600;letter-spacing:-.015em;line-height:1.28;color:var(--ink)}
+.bigline .brow-big .acc{color:var(--accent);font-weight:700}
+.bigline .brow-big .thin{color:var(--muted);font-weight:400}
+.bigline .brow-big code{font-family:var(--mono);font-size:32px;background:#E8E8ED;padding:3px 10px;border-radius:8px;font-weight:600}
+
+/* Navigation HUD (kelip-slide built-in) */
+#nav-hot{position:fixed;left:0;top:0;width:220px;height:110px;z-index:20}
+#nav-btn{position:fixed;left:14px;top:14px;height:44px;padding:0 14px 0 10px;border-radius:10px;background:rgba(29,29,31,.82);color:#fff;font-size:18px;font-family:var(--mono);display:flex;align-items:center;gap:10px;cursor:pointer;opacity:.22;transition:opacity .25s;z-index:21;user-select:none}
+#nav-btn span.pg{font-size:18px;letter-spacing:.06em}
+#nav-btn .b{width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14)}
+#nav-btn .b:hover{background:rgba(255,255,255,.3)}
+#nav-hot:hover ~ #nav-btn,#nav-btn:hover,#nav-btn.open{opacity:1}
+#nav-panel{position:fixed;left:14px;top:66px;width:480px;max-height:calc(100vh - 90px);overflow:auto;background:#fff;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.18);padding:8px;display:none;z-index:22;font-family:var(--font);font-size:14px}
+#nav-panel.open{display:block}
+#nav-panel .sec-title{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:#6E6E73;padding:10px 10px 4px;text-transform:uppercase}
+#nav-panel .it{display:flex;gap:10px;align-items:baseline;padding:7px 10px;border-radius:8px;cursor:pointer;line-height:1.35}
+#nav-panel .it:hover{background:#F5F5F7}
+#nav-panel .it.cur{background:#E8F0FE;color:#0071E3}
+#nav-panel .it .k{font-family:var(--mono);font-size:12px;color:#6E6E73;min-width:24px;text-align:right}
+#nav-panel .it.cur .k{color:#0071E3}
+#hud{position:fixed;left:18px;bottom:14px;font-family:var(--mono);font-size:13px;color:#8e8e93;opacity:0;transition:opacity .6s;pointer-events:none;z-index:9}
+#hud.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8E8E93"/></marker>
+  <marker id="arB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0071E3"/></marker>
+  <marker id="arG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1E7E48"/></marker>
+  <marker id="arP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7B61FF"/></marker>
+</defs></svg>
+
+<!-- 1. COVER (Matches Reference Page 1) -->
+<section class="slide ed-cover" data-sec="Decision" data-title="Promote PPO+ + CP-SAT as the live staffing policy">
+  <div class="kicker">PRIDELOGIX · XMUM INBOUND STAFFING STUDY · TEAM TECHNICAL REVIEW</div>
+  <h1>Promote PPO+ + CP-SAT<br>to the live workspace</h1>
+  <div class="lead">Two-phase MaskablePPO+ and DoubleDQN+ cut 48-hour container breaches by 86% vs Fixed-4, hold ~98% SLA during 28% customs delay storms, and trim 28–31% of Maximum staff-hours.</div>
+  <div class="kpi-band">
+    <div>
+      <div class="kpi-n">6.2 vs 43.0</div>
+      <div class="kpi-l">Normal 48h breaches / yr<br>PPO+ vs static Fixed-4</div>
+    </div>
+    <div>
+      <div class="kpi-n">98.1% vs 76.0%</div>
+      <div class="kpi-l">28% Delay-Storm SLA<br>DoubleDQN+ vs Fixed-4</div>
+    </div>
+    <div>
+      <div class="kpi-n">311 vs 723 min</div>
+      <div class="kpi-l">Mean lorry turnaround<br>PPO+ vs Fixed-4 (−57.0%)</div>
+    </div>
+    <div>
+      <div class="kpi-n">17.4k vs 24.0k h</div>
+      <div class="kpi-l">Weighted staff-hours / yr<br>PPO+ vs Maximum (−27.8%)</div>
+    </div>
+  </div>
+  <div class="scope">
+    <span>38 disjoint two-year synthetic worlds (2025–2026) · 20 checkpoints · 114 automated tests</span>
+    <span>Internal team discussion deck · Not for submission</span>
+  </div>
+</section>
+
+<!-- 2. DECISION BAR CARDS (Matches Reference Page 2) -->
+<section class="slide" data-sec="Decision" data-title="DRL balances 48h SLA protection and annual payroll">
+  <div class="kicker">DECISION</div>
+  <h1>DRL clears both the <span class="acc">delay-storm</span> and <span class="thin">payroll</span> gates</h1>
+  <div class="sub">Promotion required holding ≥97.5% 48h SLA under customs delay storms while avoiding Maximum/No-Forecast over-staffing.</div>
+  <div class="bar-grid">
+    <div class="bcard">
+      <h3>Delay-Storm 48h breaches</h3>
+      <div class="bsub">28% customs holds + 60–240 min late gate arrivals (lower is better)</div>
+      <div class="brow warn"><div class="bl">Fixed-4 (static)</div><div class="bt"><div class="bf" style="width:100%"></div></div><div class="bv">75.8 · 76.0%</div></div>
+      <div class="brow"><div class="bl">Booking (today)</div><div class="bt"><div class="bf" style="width:18.2%"></div></div><div class="bv">13.8 · 95.6%</div></div>
+      <div class="brow"><div class="bl">Forecast heuristic</div><div class="bt"><div class="bf" style="width:10.3%"></div></div><div class="bv">7.8 · 97.5%</div></div>
+      <div class="brow hi"><div class="bl">MaskablePPO+</div><div class="bt"><div class="bf" style="width:8.7%"></div></div><div class="bv">6.6 · 97.9%</div></div>
+      <div class="brow hi"><div class="bl">DoubleDQN+</div><div class="bt"><div class="bf" style="width:7.7%"></div></div><div class="bv">5.8 · 98.1%</div></div>
+    </div>
+    <div class="bcard">
+      <h3>Normal weighted staff-hours</h3>
+      <div class="bsub">Annual regular (1.0×) + reserve (1.25×) hours &amp; lorry wait (24301–24305)</div>
+      <div class="brow"><div class="bl">Maximum (cap)</div><div class="bt"><div class="bf" style="width:100%"></div></div><div class="bv">24,029 h · 240m</div></div>
+      <div class="brow"><div class="bl">PPO (No-Forecast)</div><div class="bt"><div class="bf" style="width:98.9%"></div></div><div class="bv">23,773 h · 243m</div></div>
+      <div class="brow hi"><div class="bl">MaskablePPO+</div><div class="bt"><div class="bf" style="width:72.2%"></div></div><div class="bv">17,352 h · 311m</div></div>
+      <div class="brow hi"><div class="bl">DoubleDQN+</div><div class="bt"><div class="bf" style="width:68.8%"></div></div><div class="bv">16,533 h · 314m</div></div>
+      <div class="brow"><div class="bl">Forecast heuristic</div><div class="bt"><div class="bf" style="width:50.8%"></div></div><div class="bv">12,207 h · 367m</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Values average five unseen two-year worlds per regime · Forecast saves calm-world hours but adds +56 min lorry wait and +3.4h delay-storm backlog.</span><span><code>results/coursework-study/paired_aggregate.csv</code></span></div>
+</section>
+
+<!-- 3. THREE CHECKS (Matches Reference Page 3) -->
+<section class="slide" data-sec="Decision" data-title="Three checks support the promotion decision">
+  <div class="kicker">DECISION</div>
+  <h1>Three checks support the policy decision</h1>
+  <div class="sub">Each check links our hot-pluggable staffing checkpoints to a verified invariant in the 114-test engineering suite.</div>
+  <div class="pillars">
+    <div class="pcard">
+      <div class="ptag">OPERATING CONDITIONS</div>
+      <div class="pt">Simulate the single-bay dock</div>
+      <div class="pd">Reproduce Mon–Sat MYT shifts, December backlog carryover, 2–5 day customs holds, overnight absences, and sublinear crew pace.</div>
+    </div>
+    <div class="pcard">
+      <div class="ptag">SCHEDULING DESIGN</div>
+      <div class="pt">Mask &amp; shield every action</div>
+      <div class="pd">Restrict prior-close <b>COMMIT</b> and 08:00 <b>REVISE</b> choices to exact legal bounds <code>0..limit</code>, guarded by OR-Tools CP-SAT feasibility checks.</div>
+    </div>
+    <div class="pcard">
+      <div class="ptag">POLICY EVIDENCE</div>
+      <div class="pt">Stress 25 unseen worlds</div>
+      <div class="pd">Hold exogenous arrivals identical across 9 policies on Normal, Delay Storm, 1.6× Overload, 2.0× Surge, and Compound Shock streams.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Zero future data leakage (<code>recorded_at ≤ as_of</code>) and zero hard constraint violations across 40/40 deterministic fresh-load replays.</span><span><code>evaluate.py · tests/</code></span></div>
+</section>
+
+<!-- 4. SIMULATOR EVENT CLOCK (Matches Reference Page 4) -->
+<section class="slide" data-sec="Simulated Warehouse" data-title="The simulator advances from event to event">
+  <div class="kicker">SIMULATED WAREHOUSE</div>
+  <h1>The simulator advances from event to event</h1>
+  <div class="sub">A shared November–December Fixed-4 warm-up gives every policy the exact same 1 January carryover queue on each world.</div>
+  <div class="split-sim">
+    <div class="diagbox pad"><svg class="sv" viewBox="0 0 940 580" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+      <!-- Lane backgrounds drawn first so connecting arrows stay crisp on top -->
+      <rect x="16" y="14" width="908" height="150" rx="18" fill="#F8F9FB" stroke="#D2D2D7" stroke-width="1.5"/>
+      <text x="38" y="42" font-size="16" font-weight="600" fill="#6E6E73" class="mono">01 / Causal World &amp; Ledger</text>
+
+      <rect x="16" y="202" width="908" height="164" rx="18" fill="#F8F9FB" stroke="#D2D2D7" stroke-width="1.5"/>
+      <text x="104" y="230" font-size="16" font-weight="600" fill="#6E6E73" class="mono">02 / Two-Phase Staffing &amp; CP-SAT Shield</text>
+
+      <rect x="16" y="396" width="908" height="126" rx="18" fill="#F8F9FB" stroke="#D2D2D7" stroke-width="1.5"/>
+      <text x="38" y="424" font-size="16" font-weight="600" fill="#6E6E73" class="mono">03 / Continuous Cost Integration &amp; Year-End Drain</text>
+
+      <!-- Lane 01 Nodes -->
+      <rect x="38" y="60" width="356" height="84" rx="14" fill="#EAF7EE" stroke="#1E7E48" stroke-width="2"/>
+      <text x="58" y="94" font-size="20.5" font-weight="700" fill="#1D1D1F">Generate exogenous world</text>
+      <text x="58" y="123" font-size="16.5" fill="#516058">28 clients, bookings, customs &amp; rosters</text>
+
+      <rect x="464" y="60" width="406" height="84" rx="14" fill="#FFF4EC" stroke="#D96B27" stroke-width="2"/>
+      <text x="484" y="94" font-size="20.5" font-weight="700" fill="#1D1D1F">Project causal snapshot</text>
+      <text x="484" y="123" font-size="16.5" fill="#6E6E73" class="mono">recorded_at ≤ cutoff (Close / 08:00)</text>
+
+      <!-- Lane 02 Nodes -->
+      <rect x="38" y="250" width="260" height="94" rx="14" fill="#EAF7EE" stroke="#1E7E48" stroke-width="2"/>
+      <text x="56" y="285" font-size="20" font-weight="700" fill="#1D1D1F">Build legal mask</text>
+      <text x="56" y="314" font-size="16.5" fill="#516058">0..cap or 0..offered</text>
+
+      <rect x="346" y="250" width="252" height="94" rx="14" fill="#E8F0FE" stroke="#0071E3" stroke-width="2.2"/>
+      <text x="364" y="285" font-size="20" font-weight="700" fill="#0071E3">Select headcount</text>
+      <text x="364" y="314" font-size="16.5" fill="#1D1D1F">PPO+, DQN+ or baseline</text>
+
+      <rect x="646" y="250" width="246" height="94" rx="14" fill="#EAF7EE" stroke="#1E7E48" stroke-width="2"/>
+      <text x="664" y="285" font-size="20" font-weight="700" fill="#1D1D1F">Run shift &amp; bay</text>
+      <text x="664" y="314" font-size="16.5" fill="#516058">Priority + CP-SAT check</text>
+
+      <!-- Lane 03 Node -->
+      <rect x="486" y="434" width="406" height="72" rx="14" fill="#F3F0FF" stroke="#7B61FF" stroke-width="2"/>
+      <text x="506" y="465" font-size="20" font-weight="700" fill="#1D1D1F">Integrate ΔL &amp; Fixed-4 drain tail</text>
+      <text x="506" y="491" font-size="16.5" fill="#5F5480">48h breaches, driver wait &amp; 1.25× reserves</text>
+
+      <!-- Arrows drawn on top -->
+      <line x1="394" y1="102" x2="458" y2="102" stroke="#8E8E93" stroke-width="2.5" marker-end="url(#ar)"/>
+      <path d="M 600 144 L 600 182 L 76 182 L 76 244" fill="none" stroke="#8E8E93" stroke-width="2.5" marker-end="url(#ar)"/>
+      <line x1="298" y1="297" x2="340" y2="297" stroke="#8E8E93" stroke-width="2.5" marker-end="url(#ar)"/>
+      <line x1="598" y1="297" x2="640" y2="297" stroke="#0071E3" stroke-width="2.5" marker-end="url(#arB)"/>
+      <line x1="769" y1="344" x2="769" y2="428" stroke="#8E8E93" stroke-width="2.5" marker-end="url(#ar)"/>
+
+      <!-- Feedback loop to next decision cutoff -->
+      <path d="M 769 250 L 769 182 L 898 182 L 898 102 L 876 102" fill="none" stroke="#7B61FF" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#arP)"/>
+      <rect x="694" y="169" width="154" height="26" rx="13" fill="#F3F0FF" stroke="#7B61FF" stroke-width="1.3"/>
+      <text x="771" y="187" text-anchor="middle" font-size="13.5" font-weight="600" fill="#5A3EE0">Next phase cutoff</text>
+
+      <!-- Legend -->
+      <rect x="38" y="544" width="20" height="14" rx="4" fill="#EAF7EE" stroke="#1E7E48" stroke-width="1.8"/>
+      <text x="66" y="556" font-size="16" fill="#6E6E73">Env &amp; safeguard</text>
+      <rect x="220" y="544" width="20" height="14" rx="4" fill="#FFF4EC" stroke="#D96B27" stroke-width="1.8"/>
+      <text x="248" y="556" font-size="16" fill="#6E6E73">Causal disclosure</text>
+      <rect x="412" y="544" width="20" height="14" rx="4" fill="#E8F0FE" stroke="#0071E3" stroke-width="1.8"/>
+      <text x="440" y="556" font-size="16" fill="#6E6E73">DRL decision</text>
+      <rect x="572" y="544" width="20" height="14" rx="4" fill="#F3F0FF" stroke="#7B61FF" stroke-width="1.8"/>
+      <text x="600" y="556" font-size="16" fill="#6E6E73">Telescoping ledger</text>
+    </svg></div>
+    <div class="vis-col">
+      <div class="vh">WHAT BECOMES VISIBLE</div>
+      <div class="vis-item">The ledger exposes confirmed bookings, reported ETA delays (<code>&gt;60m</code>), arrived gate queues, published roster caps, and morning absences.</div>
+      <div class="vis-item">Each policy sees the 43-value normalized vector and legal mask <code>0..limit</code>. Triangular stage draws and future customs holds stay private in <code>simulator_truth</code>.</div>
+      <div class="vis-item">Today’s crew size reshapes tonight’s unfinished bay work, 3-slot yard occupancy, and tomorrow’s 48h breach risk.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Discrete-event warehouse clock &amp; causal ledger projection · Zero look-ahead enforced by future-mutation unit tests.</span><span><code>model/staffing/simulation/warehouse.py</code></span></div>
+</section>
+
+<!-- 5. OPERATING CALENDAR (Matches Reference Page 5) -->
+<section class="slide" data-sec="Simulated Warehouse" data-title="The operating calendar defines two daily decisions">
+  <div class="kicker">SIMULATED WAREHOUSE</div>
+  <h1>The operating calendar defines when work fits</h1>
+  <div class="sub">PrideLogix single-bay dock · Malaysia time (UTC+8) · Jan 2025 – Dec 2026 (313 scored operating days = 626 decisions / yr).</div>
+  <div class="tblwrap">
+    <table class="tbl">
+      <tr><th style="width:22%">CALENDAR EVENT</th><th style="width:24%">TIMING (MYT)</th><th>OPERATIONAL EFFECT</th></tr>
+      <tr><td>Prior close · COMMIT</td><td class="mono">18:00 Mon–Fri · 16:00 Sat</td><td>Next-day roster cap (<code>4–10</code>) is published. Phase 0 commits regular crew <code>0..cap</code> before absences are known.</td></tr>
+      <tr class="hi"><td>Morning open · REVISE</td><td class="mono">08:00 · Mon–Sat</td><td>Overnight absences (<code>0–3</code>) and reserve pool (<code>0–4</code>) reveal. Phase 1 calls <code>0..min(offered, cap−attending)</code> at <code>1.25×</code> wage.</td></tr>
+      <tr><td>Weekday shift</td><td class="mono">08:00–18:00 · Mon–Fri</td><td>600 operating minutes on a 15-minute start grid. Mid-stage jobs pause cleanly at close and resume next open.</td></tr>
+      <tr><td>Saturday shift</td><td class="mono">08:00–16:00 · Sat</td><td>480 operating minutes under the same single-bay, 3-yard-slot, and priority dispatch constraints.</td></tr>
+      <tr><td>Sunday &amp; closures</td><td class="mono">Closed all day</td><td>Unloading stops, while the 48-hour (<code>2,880 min</code>) wall-clock container SLA timer continues ticking across Sunday.</td></tr>
+      <tr><td>Year-end drain tail</td><td class="mono">After 31 Dec close</td><td>New admissions stop, but open backlog drains under paid Fixed-4 shifts so agents cannot dump cargo at year-end.</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span>Single-factor sensitivity tests also inject unannounced 2-day closures on 13–14 March 2026 (<code>config/coursework.toml</code>).</span><span><code>model/staffing/env.py</code></span></div>
+</section>
+
+<!-- 6. 24-MONTH DEMAND STREAM BAR CHART (Matches Reference Page 6) -->
+<section class="slide" data-sec="Simulated Warehouse" data-title="Demand changes across a two-year operational stream">
+  <div class="kicker">SIMULATED WAREHOUSE</div>
+  <h1>Demand builds across a two-year operational stream</h1>
+  <div class="sub">Representative Delay-Storm World 24401 · 626 operating days · 1,106 inbound requests · 614 containers &amp; 127 urgent.</div>
+  <div class="diagbox pad"><svg class="sv" id="streamChart" viewBox="0 0 1600 540" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
+  <div class="foot"><span>Verified SQLite counts from <code>demo_delay_storm_24401.sqlite</code> · Dark blue is the 48h-SLA container subset (55.5%); light blue is live-wait lorries (44.5%).</span><span><code>data/importable_sqlite/</code></span></div>
+</section>
+
+<!-- 7. DEMAND PEAKS & DELAY UNCERTAINTY (Matches Reference Page 7) -->
+<section class="slide" data-sec="Simulated Warehouse" data-title="Seasonal peaks and customs holds bunch container arrivals">
+  <div class="kicker">SIMULATED WAREHOUSE</div>
+  <h1>Seasonal peaks and customs holds bunch arrivals</h1>
+  <div class="sub">Each exogenous draw uses isolated seeded PCG64 substreams and reveals to the scheduler strictly at its causal timestamp.</div>
+  <div class="two">
+    <div>
+      <div class="h2">EXOGENOUS BOOKING STREAM</div>
+      <div class="li"><b>28 synthetic clients (<code>C001..C028</code>).</b> 24 active from Jan 2025 plus 4 Year-2 entrants across 4 Poisson rate tiers (<code>2.35 / 1.40 / 1.10 / 0.55</code>).</div>
+      <div class="li"><b>Q4 seasonal multiplier.</b> Dips to <code>0.76×</code> in Feb and <code>0.80×</code> in Jul, rising to <code>1.15×</code> Oct, <code>1.30×</code> Nov, and <code>1.38×</code> Dec (<code>18%</code> multi-load bursts).</div>
+      <div class="li"><b>Nominal intake caps.</b> Confirms up to <code>3</code> containers and <code>5</code> lorries per day (<code>1–14</code> days lead time; <code>10%</code> urgent; <code>5.5%</code> pre-arrival cancellations).</div>
+    </div>
+    <div>
+      <div class="h2">ARRIVAL &amp; WORKFORCE UNCERTAINTY</div>
+      <div class="li"><b>Port &amp; customs holds (<code>2–5 days</code>).</b> Hits <code>6%</code> of arrivals in Normal worlds, <code>20%</code> in Delay-Enriched training, and <code>28%</code> in unseen Delay Storms.</div>
+      <div class="li"><b>Gate jitter &amp; causal ETA notices.</b> Normal gates shift <code>−45..+121m</code> (<code>+60..+240m</code> in Delay Storm); delays <code>&gt;60m</code> post an ETA notice <code>30m</code> before scheduled ETA.</div>
+      <div class="li"><b>Morning workforce shocks.</b> Roster cap draws <code>4–6</code> (<code>15%</code>) or <code>7–10</code> (<code>85%</code>). Absences (<code>1–3</code> staff) hit <code>10%</code> of Normal days (<code>25%</code> in Compound Shock).</div>
+    </div>
+  </div>
+  <div class="foot"><span>Reserve pool offers <code>0–4</code> workers at 08:00 with probabilities <code>[20%, 35%, 30%, 10%, 5%]</code> · 100% synthetic Malaysia PDPA 2010 compliant.</span><span><code>model/staffing/coursework/worlds.py</code></span></div>
+</section>
+
+<!-- 8. PHYSICAL RESOURCES & MANPOWER RULES (Matches Reference Page 8) -->
+<section class="slide" data-sec="Simulated Warehouse" data-title="Every vehicle competes for one bay and three yard slots">
+  <div class="kicker">SIMULATED WAREHOUSE</div>
+  <h1>Every vehicle competes for one bay and a shared crew</h1>
+  <div class="sub">A day that fits nominal booking caps still suffers multi-day bottlenecks when delayed containers collide at the single dock.</div>
+  <div class="two">
+    <div>
+      <div class="h2">PHYSICAL RESOURCES</div>
+      <div class="li"><b>One shared unloading bay (<code>Bay D1</code>).</b> Serves one active container or lorry at a time—making bay occupancy the ultimate throughput bottleneck.</div>
+      <div class="li"><b>Three internal container yard slots.</b> Dropped containers occupy <code>1 of 3</code> slots until empty pickup (<code>60–240 min</code> after unload). The 4th waits outside.</div>
+      <div class="li"><b>On-site lorry driver waiting.</b> Lorries bypass container yard slots, but drivers wait live from gate arrival until stage-2 unloading completes.</div>
+    </div>
+    <div>
+      <div class="h2">MANPOWER &amp; SLA RULES</div>
+      <div class="li"><b>Pooled shift headcount (<code>0–10</code> workers).</b> All attending regular + called reserve workers team up on the active job; <code>0</code> workers halts unloading all shift.</div>
+      <div class="li"><b>48-hour wall-clock container SLA.</b> Containers must complete all 4 stages (<code>setup → unload → checking → putaway</code>) within <code>2,880 min</code> of gate arrival.</div>
+      <div class="li"><b>Reserve wage premium (<code>1.25×</code>).</b> Morning 08:00 reserves cost <code>1.25×</code> weighted staff-hours and cannot push total headcount past the day’s roster cap.</div>
+    </div>
+  </div>
+  <div class="foot"><span>In the live Manager Workspace, OR-Tools CP-SAT also enforces per-worker stage skills (<code>container, lorry, checking, putaway</code>) and break windows.</span><span><code>config/warehouse.toml</code></span></div>
+</section>
+
+<!-- 9. DURATION MODEL & LOAD PROFILES (Matches Reference Page 9) -->
+<section class="slide" data-sec="Simulated Warehouse" data-title="Load profile and crew size change dock time">
+  <div class="kicker">SIMULATED WAREHOUSE</div>
+  <h1>Load profile and crew size change dock time</h1>
+  <div class="sub">Full-cycle duration starts from a 4-worker triangular draw (low / mode / high) and partitions fixed setup from scalable work.</div>
+  <div class="formula-pill">
+    <b>Cycle time</b> = Fixed setup + Scalable work × <b>(4 ÷ assigned crew)<sup>0.65</sup></b> · Scalable work splits <b>72%</b> bay unload · <b>14%</b> checking · <b>14%</b> putaway.
+  </div>
+  <div class="tblwrap" style="margin-top:20px">
+    <table class="tbl compact">
+      <tr><th>VEHICLE &amp; CARGO PROFILE</th><th>4-WORKER LOW / MODE / HIGH</th><th>FIXED SETUP</th><th>MODAL WORK</th><th>STREAM MIX</th></tr>
+      <tr><td>20 ft container · loose cartons</td><td class="mono">150 / 225 / 300 min</td><td class="mono">15 min</td><td class="mono">210 min</td><td>47% of containers (83% loose)</td></tr>
+      <tr class="hi"><td>40 ft container · loose cartons</td><td class="mono">270 / 390 / 510 min</td><td class="mono">15 min</td><td class="mono">375 min</td><td>42% of containers (benchmark anchor)</td></tr>
+      <tr><td>40 ft high-cube · loose cartons</td><td class="mono">300 / 435 / 570 min</td><td class="mono">15 min</td><td class="mono">420 min</td><td>11% of containers (heaviest load)</td></tr>
+      <tr><td>20 / 40 / HC container · palletised</td><td class="mono">60 / 105 / 150 min</td><td class="mono">15 min</td><td class="mono">90 min</td><td>17% of containers (forklift unload)</td></tr>
+      <tr><td>Truck / lorry · palletised vs loose</td><td class="mono">45 / 60 / 90 · 75 / 105 / 150 min</td><td class="mono">9–10 min</td><td class="mono">51–95 min</td><td>91% palletised · 9% loose cartons</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span>Fixed setup is capped at <code>min(15m container | 10m lorry, 15% of cycle)</code> and runs at 1.0× speed regardless of crew count.</span><span><code>pridelogix/inbound.py</code></span></div>
+</section>
+
+<!-- 10. SUBLINEAR CREW SCALING & SHIFT FIT (Matches Reference Page 10) -->
+<section class="slide" data-sec="Simulated Warehouse" data-title="Sublinear crew scaling creates a hard single-bay ceiling">
+  <div class="kicker">SIMULATED WAREHOUSE</div>
+  <h1>Sublinear crew scaling determines single-shift fit</h1>
+  <div class="sub">Doubling crew from 4 to 8 lifts pace by 1.57× (not 2.0×)—explaining both proactive staffing gains and the 2.0× surge ceiling.</div>
+  <div class="tblwrap">
+    <table class="tbl num">
+      <tr><th>EXAMPLE LOAD</th><th>CREW (n)</th><th>PACE (n/4)<sup>0.65</sup></th><th>MODAL CYCLE</th><th>HIGH CYCLE</th><th>CP-SAT +30M BUFFER</th><th style="text-align:left;padding-left:24px">600-MIN WEEKDAY SHIFT FIT</th></tr>
+      <tr class="warn"><td>40 ft container · loose</td><td>2</td><td>0.637×</td><td>603 min</td><td>792 min</td><td>633 min</td><td style="text-align:left;padding-left:24px;font-family:var(--font)">Spills overnight even on modal draw</td></tr>
+      <tr><td>40 ft container · loose</td><td>4</td><td>1.000×</td><td>390 min</td><td>510 min</td><td>420 min</td><td style="text-align:left;padding-left:24px;font-family:var(--font)">Fits 1 container; 2nd delayed box spills</td></tr>
+      <tr class="hi"><td>40 ft container · loose</td><td>6</td><td>1.301×</td><td>303 min</td><td>395 min</td><td>333 min</td><td style="text-align:left;padding-left:24px;font-family:var(--font)">Clears delayed 40 ft + 2–3 lorries same day</td></tr>
+      <tr><td>40 ft container · loose</td><td>10</td><td>1.815×</td><td>222 min</td><td>288 min</td><td>252 min</td><td style="text-align:left;padding-left:24px;font-family:var(--font)">Physical max (~2.5 boxes/day → 85.9% SLA at 2.0×)</td></tr>
+      <tr><td>Truck / lorry · palletised</td><td>6</td><td>1.301×</td><td>48 min</td><td>71 min</td><td>78 min</td><td style="text-align:left;padding-left:24px;font-family:var(--font)">Driver departs after stage-2 unload (~37 min)</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span>Policies observe public modal estimates (<code>est_fixed, est_work</code>); actual completion times follow the hidden triangular draw in <code>simulator_truth</code>.</span><span><code>pridelogix/backend/crew_scheduler.py</code></span></div>
+</section>
+
+<!-- 11. PRIORITY DISPATCH SCORING (Matches Reference Page 11) -->
+<section class="slide" data-sec="Scheduling Rules" data-title="Priority dispatch ranks arrived lorries and at-risk containers">
+  <div class="kicker">SCHEDULING RULES</div>
+  <h1>Priority ranks every arrived container and lorry</h1>
+  <div class="sub">Evaluated on a 15-minute start grid whenever Bay D1 is free. Cuts PPO+ mean lorry turnaround by 17.9 min vs FCFS (311 vs 329 min).</div>
+  <div class="tblwrap">
+    <table class="tbl">
+      <tr><th style="width:24%">SCORE COMPONENT</th><th style="width:18%">POINTS</th><th>DISPATCH RULE</th></tr>
+      <tr><td>Gate waiting time</td><td class="mono">+1 / min</td><td>Every arrived vehicle gains 1 point per wall-clock minute elapsed since gate arrival.</td></tr>
+      <tr class="hi"><td>Live lorry driver bonus</td><td class="mono">+60</td><td>Applied to lorries (<code>deadline = None</code>) so on-site drivers clear ahead of non-urgent parked containers.</td></tr>
+      <tr><td>48h SLA at-risk bonus</td><td class="mono">+120</td><td>Triggered when remaining operating minutes before the 48h deadline minus crew-adjusted cycle <code>&lt; 60 min</code>.</td></tr>
+      <tr><td>Overdue container bonus</td><td class="mono">+240</td><td>Triggered once a container crosses its 48h deadline so breached backlog clears first.</td></tr>
+      <tr><td>Deterministic tie-break</td><td class="mono">Gate → ID</td><td>Highest total score wins; ties break by earliest gate arrival, booking timestamp, then request ID.</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span>Jobs run non-preemptively across stages 1–4 once started; FCFS ablation sets all score bonuses to zero and sorts strictly by gate arrival.</span><span><code>model/staffing/simulation/dispatch.py</code></span></div>
+</section>
+
+<!-- 12. TWO-PHASE STAFFING & CP-SAT SHIELD (Matches Reference Pages 12 & 13) -->
+<section class="slide" data-sec="Scheduling Rules" data-title="Two masked phases and CP-SAT govern daily headcount">
+  <div class="kicker">SCHEDULING RULES</div>
+  <h1>Two masked phases and CP-SAT govern headcount</h1>
+  <div class="sub">Hard action masking prevents illegal roster calls by construction, while OR-Tools CP-SAT verifies shift-level bay feasibility.</div>
+  <div class="pillars">
+    <div class="pcard">
+      <div class="ptag">PHASE 0 · PRIOR CLOSE</div>
+      <div class="pt">Commit regular crew</div>
+      <div class="pd">Choose <code>a<sub>commit</sub> ∈ 0..cap<sub>t</sub></code> at 18:00 (16:00 Sat) using bookings, queue backlog, and CatBoost monthly quantiles before absences reveal.</div>
+    </div>
+    <div class="pcard">
+      <div class="ptag">PHASE 1 · 08:00 OPEN</div>
+      <div class="pt">Revise with reserves</div>
+      <div class="pd">Observe actual absences <code>b<sub>t</sub></code> and reserve pool <code>o<sub>t</sub></code>. Choose <code>a<sub>revise</sub> ∈ 0..min(o<sub>t</sub>, cap<sub>t</sub> − reg<sub>t</sub>)</code> at a <code>1.25×</code> wage weight.</div>
+    </div>
+    <div class="pcard">
+      <div class="ptag">LAYER 3 · OR-TOOLS CP-SAT</div>
+      <div class="pt">Verify 1-bay schedule</div>
+      <div class="pd">Checks non-overlapping bay unloads + parallel floor closeout (+30m buffer). Applies smallest staff bump if needed; never cancels orders.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Under Compound Shock, CP-SAT intervenes only <code>3.0 ± 1.0</code> shifts/yr (<code>+3.6</code> workers total), cutting breaches from <code>28.2 → 27.2</code>.</span><span><code>pridelogix/backend/crew_scheduler.py</code></span></div>
+</section>
+
+<!-- 13. SINGLE-SHIFT STAGE TRACE GANTT (Matches Reference Page 14) -->
+<section class="slide" data-sec="Scheduling Rules" data-title="The SQLite trace logs bay unloading and off-bay closeout">
+  <div class="kicker">SCHEDULING RULES</div>
+  <h1>The trace shows bay unloading and off-bay closeout</h1>
+  <div class="sub">Delay-Storm World 24401 · Thu 5 Feb 2026 (12:00–18:00 MYT) into Fri 08:45 · Delayed 40 ft loose container R9860001 + lorry R9380000.</div>
+  <div class="diagbox pad"><svg class="sv" viewBox="0 0 1600 520" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+    <!-- Time axis: 12:00 to 18:00 Thu (x=270..1170, 150px/hr = 2.5px/min), break, 08:00..09:00 Fri (x=1250..1490) -->
+    <g font-size="18" fill="#6E6E73" class="mono">
+      <text x="270" y="54" text-anchor="middle">12:00</text>
+      <text x="420" y="54" text-anchor="middle">13:00</text>
+      <text x="570" y="54" text-anchor="middle">14:00</text>
+      <text x="720" y="54" text-anchor="middle">15:00</text>
+      <text x="870" y="54" text-anchor="middle">16:00</text>
+      <text x="1020" y="54" text-anchor="middle">17:00</text>
+      <text x="1170" y="54" text-anchor="middle">18:00 Close</text>
+      <text x="1260" y="54" text-anchor="middle">Fri 08:00</text>
+      <text x="1480" y="54" text-anchor="middle">09:00</text>
+    </g>
+    <g stroke="#E5E5EA" stroke-width="1.5">
+      <line x1="270" y1="70" x2="270" y2="330"/><line x1="420" y1="70" x2="420" y2="330"/>
+      <line x1="570" y1="70" x2="570" y2="330"/><line x1="720" y1="70" x2="720" y2="330"/>
+      <line x1="870" y1="70" x2="870" y2="330"/><line x1="1020" y1="70" x2="1020" y2="330"/>
+      <line x1="1170" y1="70" x2="1170" y2="330" stroke="#D0342C" stroke-dasharray="6 4"/>
+      <line x1="1260" y1="70" x2="1260" y2="330"/><line x1="1480" y1="70" x2="1480" y2="330"/>
+    </g>
+
+    <!-- Row 1: Bay D1 -->
+    <text x="36" y="132" font-size="23" font-weight="700" fill="#1D1D1F">Bay D1 (Dock)</text>
+    <text x="36" y="158" font-size="17" fill="#6E6E73">Setup + Unloading</text>
+    <rect x="270" y="96" width="900" height="72" rx="12" fill="#F5F5F7"/>
+    <rect x="1260" y="96" width="220" height="72" rx="12" fill="#F5F5F7"/>
+    <!-- R9860001 Setup 12:00-12:15 (37.5px) + Unload 12:15-16:12.5 (594px) -->
+    <rect x="270" y="96" width="38" height="72" rx="10" fill="#5E9EFF"/>
+    <rect x="308" y="96" width="594" height="72" rx="10" fill="#0071E3"/>
+    <text x="605" y="139" text-anchor="middle" font-size="20" font-weight="600" fill="#FFFFFF">R9860001 (40 ft loose) · Setup 15m + Unload 238m (ends 16:13)</text>
+    <!-- R9380000 Setup+Unload 17:45-18:00 (1132.5..1170) + Fri 08:00-08:31 (1260..1373) -->
+    <rect x="1132" y="96" width="38" height="72" rx="8" fill="#1E7E48"/>
+    <rect x="1260" y="96" width="113" height="72" rx="10" fill="#1E7E48"/>
+    <text x="1316" y="138" text-anchor="middle" font-size="17.5" font-weight="600" fill="#FFFFFF">R9380000</text>
+
+    <!-- Row 2: Floor closeout -->
+    <text x="36" y="242" font-size="23" font-weight="700" fill="#1D1D1F">Warehouse Floor</text>
+    <text x="36" y="268" font-size="17" fill="#6E6E73">Checking + Putaway</text>
+    <rect x="270" y="206" width="900" height="72" rx="12" fill="#F5F5F7"/>
+    <rect x="1260" y="206" width="220" height="72" rx="12" fill="#F5F5F7"/>
+    <!-- R9860001 Checking + Putaway 16:13-17:45 (902..1132 = 230px) -->
+    <rect x="902" y="206" width="230" height="72" rx="10" fill="#CFE2FF" stroke="#0071E3" stroke-width="1.8"/>
+    <text x="1017" y="248" text-anchor="middle" font-size="18.5" font-weight="600" fill="#0B3C78">Check + Putaway 92m</text>
+    <!-- R9380000 Check+Putaway Fri 08:31-08:45 (1373..1425 = 52px) -->
+    <rect x="1373" y="206" width="56" height="72" rx="8" fill="#D5F0DF" stroke="#1E7E48" stroke-width="1.8"/>
+    <text x="1401" y="248" text-anchor="middle" font-size="15.5" font-weight="600" fill="#1E7E48">14m</text>
+
+    <!-- Overnight pause label -->
+    <text x="1215" y="195" text-anchor="middle" font-size="15" font-weight="600" fill="#D0342C">Overnight</text>
+    <text x="1215" y="214" text-anchor="middle" font-size="15" fill="#D0342C">pause</text>
+
+    <!-- Bottom policy contrast banner -->
+    <line x1="36" y1="352" x2="1540" y2="352" stroke="#E5E5EA" stroke-width="1.5"/>
+    <rect x="36" y="376" width="730" height="106" rx="16" fill="#E8F0FE" stroke="#0071E3" stroke-width="1.8"/>
+    <text x="62" y="416" font-size="21" font-weight="700" fill="#0071E3">MaskablePPO+ (03–06 Feb): 5 regular + 1 reserve = 6 staff</text>
+    <text x="62" y="452" font-size="18.5" fill="#1D1D1F">Accelerates cycle by 1.30× → clears delayed bunching with 0.0 h Friday carryover.</text>
+
+    <rect x="796" y="376" width="744" height="106" rx="16" fill="#FDECEA" stroke="#D0342C" stroke-width="1.5"/>
+    <text x="822" y="416" font-size="21" font-weight="700" fill="#D0342C">Forecast Heuristic (03–05 Feb): drops to 2 regular staff (0.64× pace)</text>
+    <text x="822" y="452" font-size="18.5" fill="#1D1D1F">Under-estimates delayed bunching → accumulates 206.1 min (3.44 h) Friday backlog.</text>
+  </svg></div>
+  <div class="foot"><span>Exact 4-Worker baseline timestamps from <code>crew_intervals</code> in <code>demo_delay_storm_24401.sqlite</code> &amp; policy contrast from <code>weekly_replay.json</code>.</span><span><code>12/12 SQLites · 0 bay overlaps</code></span></div>
+</section>
+
+<!-- 14. FIVE MATCHED BASELINES (Matches Reference Page 15) -->
+<section class="slide" data-sec="Policy Training &amp; Evaluation" data-title="Five matched baselines share the legal action mask">
+  <div class="kicker">POLICY TRAINING AND EVALUATION</div>
+  <h1>Five baselines bracket the feasible action space</h1>
+  <div class="sub">Every non-learning baseline runs through the exact same two-phase Gymnasium environment, legal mask, and priority dispatcher.</div>
+  <div class="two">
+    <div>
+      <div class="h2">OPERATIONAL &amp; HEURISTIC RULES</div>
+      <div class="li"><b>Fixed-4 (Company Status Quo).</b> Targets <code>4</code> workers at prior close and calls reserves at 08:00 only to replace absences back toward <code>4</code>.</div>
+      <div class="li"><b>Booking (Reactive Today-Only).</b> Solves <code>target_crew</code> so today’s confirmed bookings + open backlog fit in <code>90%</code> of shift hours at <code>α = 0.65</code>.</div>
+      <div class="li"><b>Forecast (Monthly P50 Heuristic).</b> Tops up today’s booked work with CatBoost remaining monthly <code>P50 / remaining_days</code> before solving <code>target_crew</code>.</div>
+    </div>
+    <div>
+      <div class="h2">BOUNDING CONTROLS &amp; APP REFERENCE</div>
+      <div class="li"><b>Feasible Random (Lower Control).</b> Draws uniformly from legal actions <code>0..limit</code> at both phases (<code>80.2</code> breaches/yr, <code>71.5%</code> SLA).</div>
+      <div class="li"><b>Maximum (Physical Upper Bound).</b> Commits full roster cap <code>cap<sub>t</sub></code> and calls all legal reserves—measuring the 1-bay physical SLA ceiling.</div>
+      <div class="li"><b>App-V4 PPO+ (<code>ppo-on-13</code>).</b> Frozen 3-world reference shipped in <code>Pridelogix-App</code>, evaluated zero-shot across all 25 new worlds.</div>
+    </div>
+  </div>
+  <div class="foot"><span>All baselines and DRL checkpoints share identical December warm-up queues, triangular job durations, and paid Fixed-4 year-end drain tails.</span><span><code>model/staffing/baselines.py</code></span></div>
+</section>
+
+<!-- 15. SHARED 43-FEATURE INTERFACE (Matches Reference Page 16) -->
+<section class="slide" data-sec="Policy Training &amp; Evaluation" data-title="MaskablePPO and DoubleDQN share the 43-feature interface">
+  <div class="kicker">POLICY TRAINING AND EVALUATION</div>
+  <h1>PPO and DoubleDQN share the same interface</h1>
+  <div class="sub">Contract <code>v4.two-phase.1</code> exposes strictly causal warehouse and forecast signals divided by fixed physical scales.</div>
+  <div class="pillars">
+    <div class="pcard left">
+      <div class="pnum">35</div>
+      <div class="pt">Public operational features</div>
+      <div class="pd">Phase (<code>0/1</code>), cap, legal <code>limit</code>, shift hours, calendar, attendance &amp; reserves (<code>11</code>), today/next/delayed cargo (<code>9</code>), and bay, yard &amp; 48h slack (<code>15</code>).</div>
+    </div>
+    <div class="pcard left">
+      <div class="pnum">8</div>
+      <div class="pt">CatBoost monthly outlook</div>
+      <div class="pd">Arrival <code>containers</code>, <code>lorries</code>, <code>monthly_p50</code>, <code>monthly_p90</code>, <code>month_to_date</code>, <code>remaining_days</code>, plus <code>busy</code> and <code>quiet</code> regime flags.</div>
+    </div>
+    <div class="pcard left">
+      <div class="pnum">11<small>0..10</small></div>
+      <div class="pt">Masked discrete actions</div>
+      <div class="pd">Direct headcount choice masked to <code>0..limit</code> (illegal logits &amp; Q-values set to <code>−10⁹</code>), guaranteeing zero roster or reserve violations.</div>
+    </div>
+  </div>
+  <div class="foot"><span>When <code>use_forecast=False</code> (<code>PPO Off</code>, <code>DoubleDQN Off</code>), the 8 trailing forecast slots are zeroed while preserving the 43-feature contract.</span><span><code>model/staffing/features.py</code></span></div>
+</section>
+
+<!-- 16. TELESCOPING REWARD & ANTI-GAMING (Matches Reference Page 17) -->
+<section class="slide" data-sec="Policy Training &amp; Evaluation" data-title="The telescoping reward prioritizes 48h SLAs without gaming">
+  <div class="kicker">POLICY TRAINING AND EVALUATION</div>
+  <h1>The reward charges for breaches, waits, and wages</h1>
+  <div class="sub">Each decision receives <code>R<sub>t</sub> = L(B<sub>t−1</sub>, C<sub>t−1</sub>) − L(B<sub>t</sub>, C<sub>t</sub>)</code> where <code>L(B, C) = B + C / (C + K)</code> and <code>γ = 1.0</code>.</div>
+  <div class="tblwrap">
+    <table class="tbl">
+      <tr><th style="width:27%">OUTCOME OR SAFEGUARD</th><th style="width:21%">LOSS / COST ADDED</th><th>WHEN IT APPLIES &amp; WHY IT PREVENTS GAMING</th></tr>
+      <tr class="hi"><td>48h container SLA breach (<code>B</code>)</td><td class="mono">+1.000 loss</td><td>Charged once a container exceeds 2,880 wall-clock min before <code>stock_visible</code>. Strictly dominates wages.</td></tr>
+      <tr><td>Lorry driver wait</td><td class="mono">+1 C6 / veh-min</td><td>Integrated continuously across every minute on-site lorry drivers wait from gate arrival to unload finish.</td></tr>
+      <tr><td>Regular shift labor</td><td class="mono">+6 C6 / staff-hr</td><td>Charged at <code>1.0×</code> weight across 10h weekday and 8h Saturday shifts for attending committed staff.</td></tr>
+      <tr><td>08:00 reserve call-in</td><td class="mono">+7.5 C6 / staff-hr</td><td>Charged at <code>1.25×</code> wage weight (<code>6 × 1.25</code>) so policies prefer accurate prior-close planning over panic top-ups.</td></tr>
+      <tr><td>Rational squash &amp; Fixed-4 drain</td><td class="mono">K = 300,265.34</td><td>Keeps <code>C/(C+K) ∈ [0, 1)</code> and bills post-Dec-31 open cargo under Fixed-4—preventing 0-staff horizon dumping.</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span><code>K</code> is fixed exclusively from training-world Fixed-4 median <code>C6</code> · Episode end asserts exact telescoping reconciliation <code>|ΣR<sub>t</sub> + L<sub>T</sub>| ≤ 10<sup>−6</sup></code>.</span><span><code>model/staffing/env.py</code></span></div>
+</section>
+
+<!-- 17. DOMAIN-RANDOMIZED CURRICULUM & 2x2x5 GRID (Matches Reference Page 18) -->
+<section class="slide" data-sec="Policy Training &amp; Evaluation" data-title="Training spans 10 worlds and 2 x 2 x 5 = 20 runs">
+  <div class="kicker">POLICY TRAINING AND EVALUATION</div>
+  <h1>Training combined delay curriculum and forecast ablation</h1>
+  <div class="sub">Expanding from 3 normal worlds to an 8+2 delay-enriched curriculum taught agents to pre-ramp ahead of customs bunching.</div>
+  <div class="pillars">
+    <div class="pcard">
+      <div class="ptag">CURRICULUM MIX</div>
+      <div class="pt">8 Normal + 2 Delay</div>
+      <div class="pd">Worlds <code>24101–24108</code> (<code>6%</code> customs) plus <code>24109–24110</code> (<code>1.15×</code> load, <code>20%</code> customs, <code>+30..+180m</code> gates, <code>15%</code> absence days).</div>
+    </div>
+    <div class="pcard">
+      <div class="ptag">FORECAST ABLATION</div>
+      <div class="pt">Forecast On vs Off</div>
+      <div class="pd">Train both algorithms with the 8 causal CatBoost monthly features active (<code>PPO+</code>, <code>DQN+</code>) and zeroed out (<code>PPO Off</code>, <code>DQN Off</code>).</div>
+    </div>
+    <div class="pcard">
+      <div class="ptag">TRAINING RUNS</div>
+      <div class="pt">2 × 2 × 5 = 20</div>
+      <div class="pd">Two learners, two forecast settings, and seeds <code>11–15</code>. Each run logged <code>144,000</code> decisions (~<code>230</code> scored warehouse-years).</div>
+    </div>
+  </div>
+  <div class="foot"><span>Validation on 3 disjoint worlds (<code>24201–24202</code> Normal + <code>24203</code> Delay-Enriched) nominates 1 checkpoint per config before unseen testing.</span><span><code>config/coursework.toml</code></span></div>
+</section>
+
+<!-- 18. PPO VS DOUBLEDQN HYPERPARAMETERS (Matches Reference Page 19) -->
+<section class="slide" data-sec="Policy Training &amp; Evaluation" data-title="MaskablePPO learns from rollouts and DoubleDQN from replay">
+  <div class="kicker">POLICY TRAINING AND EVALUATION</div>
+  <h1>PPO learns from rollouts and DoubleDQN from replay</h1>
+  <div class="sub">Both use a two-layer 64 × 64 MLP, γ = 1.0, linear LR decay to 15%, exact 0..limit masking, and single-thread CPU determinism.</div>
+  <div class="tblwrap">
+    <table class="tbl">
+      <tr><th style="width:20%">SETTING</th><th style="width:40%">MASKABLEPPO · ON-POLICY (sb3-contrib)</th><th>MASKABLEDOUBLEDQN · OFF-POLICY (SB3)</th></tr>
+      <tr><td>Networks &amp; LR</td><td>Separate <code>π=[64,64], V=[64,64]</code> · Adam <code>3e-4 → 4.5e-5</code></td><td>Online &amp; target <code>Q=[64,64]</code> · Adam <code>4e-4 → 6.0e-5</code></td></tr>
+      <tr><td>Learning data</td><td>480-step masked rollouts from current policy</td><td>50,000-transition replay buffer · warm-up 1,000 steps</td></tr>
+      <tr><td>Updates</td><td>Minibatch 48 · 10 epochs per rollout · grad clip 0.5</td><td>Batch 64 · 1 Smooth-L1 step every 4 decisions · clip 10.0</td></tr>
+      <tr><td>Stability</td><td>Clip 0.20 · GAE <code>λ = 0.98</code> · value loss coef 0.50</td><td>Double-Q legal argmax · hard target sync every 400 steps</td></tr>
+      <tr><td>Exploration</td><td>Masked categorical sampling · entropy coef 0.005</td><td>Legal uniform <code>ε: 1.00 → 0.02</code> over first 25% (36k steps)</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span>Library-first implementation on <code>sb3-contrib</code> &amp; <code>stable-baselines3</code> (zero hand-rolled replay buffers; <code>61/61</code> SHA-256 digests verified).</span><span><code>model/staffing/agents.py</code></span></div>
+</section>
+
+<!-- 19. LEARNING CURVES FIGURE 1 (Matches Reference Page 20) -->
+<section class="slide" data-sec="Policy Training &amp; Evaluation" data-title="Training return and breaches converge across five seeds">
+  <div class="kicker">POLICY TRAINING AND EVALUATION · FIGURE 1</div>
+  <h1>All four learners converge cleanly across five seeds</h1>
+  <div class="sub">Episode return climbs from −61..−73 to −7.9..−8.3 while training breaches drop ~88% to 7.5–7.9/yr across 144,000 decisions.</div>
+  <div class="fig card"><img src="media/fig1_learning_curves.png" alt="5-seed DRL learning curves"></div>
+  <div class="foot"><span>Solid lines show 5-seed mean (seeds 11–15, 10-episode windows); shaded bands show ±1 SD · Zero illegal actions across 2.88M steps.</span><span><code>results/coursework-study/learning_curves.json</code></span></div>
+</section>
+
+<!-- 20. NOMINATED CHECKPOINT PROMOTION TABLE (Matches Reference Page 21) -->
+<section class="slide" data-sec="Policy Training &amp; Evaluation" data-title="Both DRL families clear every baseline gate on unseen worlds">
+  <div class="kicker">POLICY TRAINING AND EVALUATION · HELD-OUT BENCHMARK</div>
+  <h1>Nominated DRL checkpoints clear every promotion gate</h1>
+  <div class="sub">Nominated on 3 validation worlds, then tested on 5 unseen Normal (24301–24305) and 5 unseen Delay-Storm (24401–24405) worlds.</div>
+  <div class="tblwrap">
+    <table class="tbl num compact">
+      <tr><th>POLICY / NOMINATED SEED</th><th>NORMAL 48H BR.</th><th>NORMAL SLA</th><th>WEIGHTED HRS</th><th>LORRY WAIT</th><th>DELAY-STORM BR.</th><th>5-SEED DELAY BR.</th><th>VIOL.</th></tr>
+      <tr class="warn"><td>Fixed-4 · static rule</td><td>43.0 ± 16.9</td><td>84.77%</td><td>11,948 h</td><td>723.2 m</td><td>75.8 (76.0%)</td><td>—</td><td>0</td></tr>
+      <tr><td>Booking · today-only</td><td>11.6 ± 2.0</td><td>95.80%</td><td>9,217 h</td><td>462.3 m</td><td>13.8 (95.6%)</td><td>—</td><td>0</td></tr>
+      <tr><td>Forecast · P50 heuristic</td><td>6.2 ± 1.6</td><td>97.79%</td><td>12,207 h</td><td>366.8 m</td><td>7.8 (97.5%)</td><td>—</td><td>0</td></tr>
+      <tr class="hi"><td>DoubleDQN+ · seed 14</td><td>6.0 ± 3.2</td><td>97.91%</td><td>16,533 h</td><td>313.6 m</td><td>5.8 (98.1%)</td><td>6.04 ± 0.38</td><td>0</td></tr>
+      <tr class="hi"><td>PPO+ + CP-SAT · seed 15</td><td>6.2 ± 1.3</td><td>97.79%</td><td>17,352 h</td><td>311.1 m</td><td>6.6 (97.9%)</td><td>6.88 ± 1.12</td><td>0</td></tr>
+      <tr><td>DoubleDQN (Off) · seed 15</td><td>5.8 ± 2.9</td><td>97.95%</td><td>17,046 h</td><td>335.7 m</td><td>5.6 (98.2%)</td><td>6.00 ± 0.62</td><td>0</td></tr>
+      <tr><td>PPO (Off) · seed 11</td><td>5.2 ± 2.6</td><td>98.18%</td><td>23,773 h</td><td>242.6 m</td><td>5.0 (98.4%)</td><td>5.80 ± 1.21</td><td>0</td></tr>
+      <tr><td>Maximum · physical bound</td><td>4.8 ± 2.2</td><td>98.31%</td><td>24,029 h</td><td>239.5 m</td><td>4.6 (98.5%)</td><td>—</td><td>0</td></tr>
+    </table>
+  </div>
+  <div class="foot"><span>All-5-seed Normal breaches: <code>PPO Off 5.80±0.58 · DQN Off 6.32±0.52 · PPO+ 6.48±1.06 · DQN+ 7.00±1.08</code> · Monthly forecast saves PPO+ <code>6,421 h/yr</code>.</span><span><code>multiseed_summary.csv</code></span></div>
+</section>
+
+<!-- 21. PARETO FRONTIER FIGURE 2 -->
+<section class="slide" data-sec="Stress &amp; Ablations" data-title="Monthly forecasts keep PPO+ off the costly Maximum ceiling">
+  <div class="kicker">STRESS AND ABLATIONS · FIGURE 2 · COST VS SLA PARETO FRONTIER</div>
+  <h1>Monthly forecasts save <span class="acc">6,421 staff-hours</span> inside PPO</h1>
+  <div class="sub">Without monthly regime context, PPO (Off) hugs near-maximum staffing (23.8k h); PPO+ and DoubleDQN+ hold ~97.9% SLA at 16.5k–17.4k h.</div>
+  <div class="fig card"><img src="media/fig2_pareto_frontier.png" alt="Cost vs 48h SLA Pareto frontier"></div>
+  <div class="foot"><span>Team trade-off note: Forecast heuristic wins calm-world C6 (<code>154.5k</code> vs <code>168.6k–172.7k</code>), while DRL buys −56 min lorry wait and shock resilience.</span><span><code>paired_aggregate.csv</code></span></div>
+</section>
+
+<!-- 22. ESCALATING STRESS & 1-BAY CEILING FIGURE 3 -->
+<section class="slide" data-sec="Stress &amp; Ablations" data-title="Delays break Fixed-4; 2.0x surge hits the single-bay ceiling">
+  <div class="kicker">STRESS AND ABLATIONS · FIGURE 3 · 25 UNSEEN WORLDS ACROSS 5 REGIMES</div>
+  <h1>Delays break Fixed-4; <span class="acc">2.0× surge</span> proves a 1-bay cap</h1>
+  <div class="sub">CP-SAT trims Compound Shock to 27.2 breaches (94.3% SLA); at 2.0× volume even Maximum hits 79.2 breaches (85.9% SLA).</div>
+  <div class="fig card"><img src="media/fig3_delay_and_stress_robustness.png" alt="Delay cascade and peak-demand stress robustness"></div>
+  <div class="foot"><span>Capital-planning proof for team discussion: at 2.0× volume, 10 staff only speed Bay D1 by 1.815×—sustained 2× growth requires a second bay.</span><span><code>evaluation_tables.md</code></span></div>
+</section>
+
+<!-- 23. SINGLE-FACTOR SENSITIVITY, DISPATCH & FORECAST OOD HONESTY (FIGURES 4 & 5) -->
+<section class="slide" data-sec="Stress &amp; Ablations" data-title="PPO+ leads on severe absences; OOD surges expose tree limits">
+  <div class="kicker">STRESS AND ABLATIONS · FIGURES 4 &amp; 5 · SENSITIVITY, DISPATCH &amp; FORECASTING</div>
+  <h1>PPO+ leads on <span class="acc">absences &amp; dispatch</span>; honest on OOD surges</h1>
+  <div class="sub">Controlled single-factor shocks on Normal worlds plus CatBoost + Conformal P90 backtest and OOD tree-saturation diagnosis.</div>
+  <div class="ab-grid">
+    <div class="ab-card">
+      <div class="ab-head"><b>FIGURE 4</b>SINGLE-FACTOR SENSITIVITY &amp; DISPATCH</div>
+      <div class="ab-img"><img src="media/fig4_sensitivity_and_dispatch.png" alt="Single-factor sensitivity and dispatch comparison"></div>
+      <div class="ab-pills">
+        <div class="ab-pill"><div class="pn">23.4 br</div><div class="pt"><b>PPO+ wins absences</b> vs 27.0 Forecast, 33.8 DQN+ &amp; 149.2 Fixed-4</div></div>
+        <div class="ab-pill"><div class="pn">−17.9 m</div><div class="pt"><b>Priority vs FCFS</b> lorry wait under PPO+ (329.0 → 311.1 min)</div></div>
+        <div class="ab-pill"><div class="pn">4.4–9.4</div><div class="pt"><b>Stable breaches</b> across α=0.5/0.8, 2-day closures &amp; 0-reserves</div></div>
+      </div>
+    </div>
+    <div class="ab-card">
+      <div class="ab-head"><b>FIGURE 5</b>CATBOOST + CONFORMAL P90 &amp; OOD SHIFT</div>
+      <div class="ab-img"><img src="media/fig5_forecast_backtest.png" alt="CatBoost and Conformal P90 backtest"></div>
+      <div class="ab-pills">
+        <div class="ab-pill"><div class="pn">31.3 h</div><div class="pt"><b>Best Normal RMSE</b> (83.3% P90 coverage; 39.1 h Delay Storm)</div></div>
+        <div class="ab-pill"><div class="pn">3 → 1</div><div class="pt"><b>Missed SQLite peaks</b> cut via Causal Split-Conformal P90</div></div>
+        <div class="ab-pill warn"><div class="pn">79–122 h</div><div class="pt"><b>1.6×–2.0× OOD RMSE</b>: trees cap at 1.15× leaves (PPO Off −1..2 br)</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Engineering lesson: add rolling residual OOD detection in production so sudden &gt;1.5× volume jumps temporarily fall back to <code>PPO Off</code> or conformal buffer.</span><span><code>forecast_v4_comparison.csv</code></span></div>
+</section>
+
+<!-- 24. WEEKLY EXPLAINABILITY REPLAY FIGURE 6 -->
+<section class="slide" data-sec="Stress &amp; Ablations" data-title="PPO+ pre-ramps ahead of delayed container bunching">
+  <div class="kicker">STRESS AND ABLATIONS · FIGURE 6 · DELAY-STORM WORLD 24401 WEEKLY REPLAY</div>
+  <h1>PPO+ <span class="acc">pre-ramps to 6 staff</span> before delayed cargo bunches</h1>
+  <div class="sub">Across 03–06 Feb 2026, PPO+ commits 5 regular + 1 reserve (0.0 h backlog) while Forecast drops to 2 staff (3.44 h backlog).</div>
+  <div class="fig card"><img src="media/fig6_policy_explainability_replay.png" alt="Weekly policy explainability replay"></div>
+  <div class="foot"><span>On quiet Saturday 31 Jan, PPO+ scales down to 1+1=2 staff—demonstrating state-dependent control rather than blind over-staffing.</span><span><code>results/coursework-study/weekly_replay.json</code></span></div>
+</section>
+
+<!-- 25. PROMOTION & HOT-PLUG DEPLOYMENT (Matches Reference Page 22) -->
+<section class="slide" data-sec="Promotion &amp; Deployment" data-title="PPO+ and DoubleDQN+ ship live via hot-plug bundles">
+  <div class="kicker">POLICY PROMOTION AND DEPLOYMENT</div>
+  <h1>Learned policies ship live in the Manager Workspace</h1>
+  <div class="sub">Unlike the earlier offline-only dispatch prototype, our two-phase checkpoints hot-plug into Operations Settings with zero restart.</div>
+  <div class="bigline">
+    <div class="brow-big"><span class="acc">Default live engine</span> · <code>ppo-on-15.zip</code> + OR-Tools CP-SAT drives 2-week staffing &amp; 24-month planning.</div>
+    <div class="brow-big"><span class="acc">Lean payroll hot-plug</span> · <code>dqn-on-14.zip</code> swaps in live (<code>5.8</code> Delay-Storm breaches, <code>16.5k</code> weighted hrs).</div>
+    <div class="brow-big"><span class="acc">Built-in App parity</span> · <code>ppo-on-13.zip</code> matches standalone <code>Pridelogix-App</code> byte-for-byte (<code>c1cbe43a…</code>).</div>
+    <div class="brow-big"><span class="thin">OOD surge fallback</span> · <code>ppo-off-11.zip</code> stands by when unannounced client jumps outpace 24-month trees.</div>
+  </div>
+  <div class="foot"><span>Hot-plug loader validates contract ID, observation shape, action bounds, and SHA-256 digest before serving predictions.</span><span><code>model/artifacts/coursework-models/ · model/staffing/policy.py</code></span></div>
+</section>
+
+<!-- 26. TECHNICAL APPENDIX A: 43 OBSERVATION FEATURES (Matches Reference Page 23) -->
+<section class="slide" data-sec="Technical Appendix" data-title="What the policy observes at each decision">
+  <div class="kicker">TECHNICAL APPENDIX</div>
+  <h1>What the policy observes at each decision</h1>
+  <div class="sub">Private simulator residuals and future arrivals never enter the encoder. Only records with <code>recorded_at ≤ cutoff</code> populate the 43 values.</div>
+  <div class="two dense">
+    <div>
+      <div class="h2">35 PUBLIC OPERATIONAL VALUES (DIVIDED BY SCALES)</div>
+      <div class="li"><b>Phase &amp; calendar (6):</b> <code>phase (/1)</code>, <code>cap (/10)</code>, <code>limit (/10)</code>, <code>hours (/10)</code>, <code>weekday (/5)</code>, <code>month (/12)</code></div>
+      <div class="li"><b>Workforce disclosures (5):</b> <code>committed (/10)</code>, <code>disclosed (/1)</code>, <code>attending (/10)</code>, <code>absent (/3)</code>, <code>offered (/4)</code></div>
+      <div class="li"><b>Confirmed &amp; delayed cargo (9):</b> <code>today_*</code>, <code>next_*</code>, <code>delayed_*</code> for <code>{containers /3, lorries /5, hours /15}</code></div>
+      <div class="li"><b>Queue, yard &amp; SLA urgency (8):</b> <code>backlog_fixed (/60)</code>, <code>backlog_work (/600)</code>, <code>yard (/3)</code>, <code>outside (/3)</code>, <code>due24 (/3)</code>, <code>due48 (/3)</code>, <code>overdue (/3)</code>, <code>oldest_lorry (/1440)</code></div>
+      <div class="li"><b>Active bay &amp; accrued cost (7):</b> <code>active (/1)</code>, <code>setup_done (/15)</code>, <code>work_done (/400)</code>, <code>est_fixed (/60)</code>, <code>est_work (/600)</code>, <code>oldest_slack (/2880)</code>, <code>accrued C/(C+K)</code></div>
+    </div>
+    <div>
+      <div class="h2">8 MONTHLY OUTLOOK VALUES &amp; MASK CONTRACT</div>
+      <div class="li"><b>CatBoost arrival quantiles (4):</b> <code>monthly_containers (/50)</code>, <code>monthly_lorries (/50)</code>, <code>monthly_p50 (/200h)</code>, <code>monthly_p90 (/200h)</code></div>
+      <div class="li"><b>Month progress &amp; regime (4):</b> <code>month_to_date (/200h)</code>, <code>remaining_days (/30)</code>, <code>busy (0/1)</code>, <code>quiet (0/1)</code></div>
+      <div class="li"><b>Forecast-off ablation:</b> Sets all 8 monthly values to <code>0.0</code> so checkpoint shape stays <code>(43,)</code> for drop-in hot-plugging.</div>
+      <div class="li"><b>Direct legal action mask:</b> Boolean mask over <code>Discrete(11)</code> enables <code>0..cap</code> at COMMIT and <code>0..min(offered, cap−attending)</code> at REVISE.</div>
+      <div class="li"><b>V2 contract support (45-dim):</b> <code>pridelogix.staffing.two-phase.2</code> adds <code>min_bound</code> &amp; <code>reserve_pool</code> with offset mask <code>low+0..limit</code>.</div>
+    </div>
+  </div>
+  <div class="foot"><span>Full feature order and physical divisor array <code>SCALES</code> live in <code>model/staffing/features.py</code>.</span><span><code>v4.two-phase.1</code></span></div>
+</section>
+
+<!-- 27. TECHNICAL APPENDIX B: HOW TO REPRODUCE (Matches Reference Page 24) -->
+<section class="slide" data-sec="Technical Appendix" data-title="How to reproduce the benchmark and live demo">
+  <div class="kicker">TECHNICAL APPENDIX</div>
+  <h1>How to reproduce the benchmark and live demo</h1>
+  <div class="sub">Use the isolated Python 3.12 virtual environment (<code>.\.venv\Scripts\python.exe</code>) from the repository root.</div>
+  <div class="two dense">
+    <div>
+      <div class="h2">EXPERIMENT SPLITS &amp; ARTIFACTS</div>
+      <div class="li"><b>Training (10 worlds)</b> · <code>24101–24108</code> Normal + <code>24109–24110</code> Delay-Enriched · <code>144,000</code> steps × seeds <code>11–15</code> (20 models)</div>
+      <div class="li"><b>Validation (3 worlds)</b> · <code>24201–24202</code> Normal + <code>24203</code> Delay-Enriched · Fixed-4 scale <code>K = 300,265.34</code></div>
+      <div class="li"><b>Held-out &amp; Stress (25 worlds)</b> · <code>24301..05</code> Normal · <code>24401..05</code> Delay Storm · <code>24501..05</code> 1.6× · <code>24601..05</code> 2.0× · <code>24701..05</code> Compound</div>
+      <div class="li"><b>Importable SQLites (12 logs)</b> · <code>data/importable_sqlite/*.sqlite</code> (<code>demo_delay_storm_24401.sqlite</code> ready for UI demo)</div>
+    </div>
+    <div>
+      <div class="h2">COMMANDS &amp; RECORDS</div>
+      <div class="li"><code>python -B evaluate.py</code> — verifies 61 SHA-256 hashes, 40 fresh replays, 12 SQLites &amp; 6 charts</div>
+      <div class="li"><code>python -B -m unittest discover -s tests -v</code> — runs all 114 unit, causality, CP-SAT &amp; hot-plug tests</div>
+      <div class="li"><code>python -B -m model.staffing.coursework.worlds --overwrite</code> — rebuilds all 38 exogenous worlds</div>
+      <div class="li"><code>python -B -m model.staffing.coursework.study --workers 8</code> — retrains all 20 checkpoints from scratch</div>
+      <div class="li"><code>python -B -m pridelogix.backend.packaging.launcher --import-history data\importable_sqlite\demo_delay_storm_24401.sqlite</code></div>
+    </div>
+  </div>
+  <div class="foot"><span>Internal team discussion deck · Adapted from the PrideLogix Kelip Slide walkthrough template using verified current benchmark tests.</span><span><code>docs/team-discussion-deck/</code></span></div>
+</section>
+
+</div>
+<div id="nav-hot"></div>
+<div id="nav-btn"><div class="b" id="nb-prev">‹</div><span class="pg" id="nb-pg">1 / 27</span><div class="b" id="nb-next">›</div><div class="b" id="nb-list">☰</div></div>
+<div id="nav-panel"></div>
+<div id="hud"></div>
+<script>
+(function(){
+  // Render Slide 6: 24-month verified stream bar chart from demo_delay_storm_24401.sqlite
+  const svg=document.getElementById('streamChart');
+  if(svg){
+    const NS='http://www.w3.org/2000/svg';
+    const totals=[37,39,36,40,55,39,44,44,38,41,44,43, 50,34,44,48,58,40,39,47,49,51,70,76];
+    const boxes =[21,22,19,23,30,25,23,27,13,19,28,27, 25,14,28,22,30,27,24,26,28,25,43,45];
+    const labels=['Jan 25','','','Apr','','','Jul','','','Oct','','','Jan 26','','','Apr','','','Jul','','','Oct','','Dec 26'];
+    const x0=110, x1=1530, y0=450, yTop=66, maxY=80;
+    const mk=(tag,attrs,text)=>{
+      const el=document.createElementNS(NS,tag);
+      for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+      if(text!==undefined) el.textContent=text;
+      svg.appendChild(el); return el;
+    };
+    [0,20,40,60,80].forEach(v=>{
+      const y=y0-(v/maxY)*(y0-yTop);
+      mk('line',{x1:x0,y1:y,x2:x1,y2:y,stroke:v===0?'#C7C7CC':'#E5E5EA','stroke-width':v===0?1.8:1.4});
+      mk('text',{x:x0-18,y:y+7,'text-anchor':'end','font-size':20,fill:'#6E6E73',class:'mono'},String(v));
+    });
+    const step=(x1-x0)/24, bw=36;
+    // Year 1 / Year 2 split marker
+    const splitX=x0+12*step;
+    mk('line',{x1:splitX,y1:yTop-18,x2:splitX,y2:y0,stroke:'#A1A1A6','stroke-width':1.8,'stroke-dasharray':'6 5'});
+    mk('text',{x:x0+6*step,y:34,'text-anchor':'middle','font-size':18,'font-weight':'600',fill:'#6E6E73'},'2025 · Causal Forecaster History & Dec Warm-Up (500 requests)');
+    mk('text',{x:x0+18*step,y:34,'text-anchor':'middle','font-size':18,'font-weight':'700',fill:'#0071E3'},'2026 · Scored Staffing Evaluation Stream (606 requests)');
+    totals.forEach((tot,i)=>{
+      const cx=x0+i*step+step/2;
+      const hTot=(tot/maxY)*(y0-yTop);
+      const hBox=(boxes[i]/maxY)*(y0-yTop);
+      mk('rect',{x:cx-bw/2,y:y0-hTot,width:bw,height:hTot,rx:5,fill:'#A9CCF7'});
+      mk('rect',{x:cx-bw/2,y:y0-hBox,width:bw,height:hBox,rx:5,fill:'#0071E3'});
+      if(labels[i]){
+        mk('text',{x:cx,y:y0+34,'text-anchor':'middle','font-size':19,fill:'#1D1D1F'},labels[i]);
+      }
+    });
+    // Legend top-right
+    mk('rect',{x:1160,y:496,width:20,height:14,rx:3,fill:'#0071E3'});
+    mk('text',{x:1188,y:509,'font-size':18,fill:'#1D1D1F'},'Containers (614 · 48h SLA)');
+    mk('rect',{x:1430,y:496,width:20,height:14,rx:3,fill:'#A9CCF7'});
+    mk('text',{x:1458,y:509,'font-size':18,fill:'#6E6E73'},'Lorries (492)');
+  }
+
+  const stage=document.getElementById('stage');
+  const slides=[...document.querySelectorAll('.slide')];
+  const hud=document.getElementById('hud');
+  let cur=-1, showCounter=false;
+  function fit(){ const s=Math.min(innerWidth/1920, innerHeight/1080); stage.style.transform=`translate(-50%,-50%) scale(${s})`; if(cur>=0) fitFigs(slides[cur]); }
+  function fitFigs(sl){
+    sl.querySelectorAll(':scope > .fig.card, :scope > .fig.plain').forEach(f=>{
+      const img=f.querySelector('img,video'); if(!img) return;
+      const nw=img.naturalWidth||img.videoWidth, nh=img.naturalHeight||img.videoHeight; if(!nw||!nh) return;
+      f.style.flex=''; f.style.width=''; f.style.height=''; f.style.margin='';
+      const W=f.clientWidth, H=f.clientHeight; if(!W||!H) return;
+      const pad=f.classList.contains('card')?48:0, ar=nw/nh;
+      let w=W, h=(W-pad)/ar+pad; if(h>H){ h=H; w=(H-pad)*ar+pad; }
+      f.style.flex='0 0 auto'; f.style.width=Math.round(w)+'px'; f.style.height=Math.round(h)+'px'; f.style.margin='24px auto 20px';
+    });
+  }
+  document.querySelectorAll('.slide > .fig img').forEach(img=>img.addEventListener('load',()=>{ const sl=img.closest('.slide'); if(sl.classList.contains('active')) fitFigs(sl); }));
+  function show(n){
+    n=Math.max(0,Math.min(slides.length-1,n)); if(n===cur) return;
+    slides.forEach((s,k)=>s.classList.toggle('active',k===n));
+    cur=n; history.replaceState(null,'','#'+(n+1)); updateHud(); fitFigs(slides[n]);
+  }
+  const navBtn=document.getElementById('nav-btn'), panel=document.getElementById('nav-panel'), pg=document.getElementById('nb-pg');
+  (function buildNav(){
+    let html='', lastSec=null;
+    slides.forEach((sl,k)=>{
+      const sec=sl.dataset.sec||''; const h=sl.querySelector('h1');
+      let title=sl.dataset.title||(h?h.textContent.trim():''); if(!title) title=sec;
+      if(sec!==lastSec){ html+=`<div class="sec-title">${sec||'—'}</div>`; lastSec=sec; }
+      html+=`<div class="it" data-k="${k}"><span class="k">${k+1}</span><span>${title}</span></div>`;
+    });
+    panel.innerHTML=html;
+  })();
+  function toggleNav(force){ const on=(force===undefined)?!panel.classList.contains('open'):force; panel.classList.toggle('open',on); navBtn.classList.toggle('open',on); }
+  document.getElementById('nb-list').addEventListener('click',e=>{ e.stopPropagation(); toggleNav(); });
+  document.getElementById('nb-prev').addEventListener('click',e=>{ e.stopPropagation(); prev(); });
+  document.getElementById('nb-next').addEventListener('click',e=>{ e.stopPropagation(); next(); });
+  navBtn.addEventListener('click',e=>{ e.stopPropagation(); });
+  panel.addEventListener('click',e=>{ e.stopPropagation(); const it=e.target.closest('.it'); if(!it) return; show(parseInt(it.dataset.k,10)); toggleNav(false); });
+  function updateHud(){ pg.textContent=`${cur+1} / ${slides.length}`; hud.textContent = showCounter ? `${cur+1} / ${slides.length}` : '← → navigate · F fullscreen · G slide list · C page counter'; panel.querySelectorAll('.it').forEach((el,k)=>el.classList.toggle('cur',k===cur)); }
+  function next(){ show(cur+1); } function prev(){ show(cur-1); }
+  let buf='', bt=null;
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){ e.preventDefault(); next(); }
+    else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){ e.preventDefault(); prev(); }
+    else if(e.key==='Escape'){ toggleNav(false); }
+    else if(e.key==='g'||e.key==='G'){ toggleNav(); }
+    else if(e.key==='Home'){ show(0); } else if(e.key==='End'){ show(slides.length-1); }
+    else if(e.key==='f'||e.key==='F'){ if(document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(()=>{}); }
+    else if(e.key==='c'||e.key==='C'){ showCounter=!showCounter; hud.classList.toggle('show',showCounter); updateHud(); }
+    else if(/^[0-9]$/.test(e.key)){ buf=(buf+e.key).slice(-2); clearTimeout(bt); bt=setTimeout(()=>{ const k=parseInt(buf,10); if(k>=1&&k<=slides.length) show(k-1); buf=''; },500); }
+  });
+  addEventListener('click',e=>{ if(e.target.closest('a,#nav-panel,#nav-btn,#nav-hot')) return; if(panel.classList.contains('open')){ toggleNav(false); return; } const x=e.clientX/innerWidth; if(x<0.2) prev(); else next(); });
+  addEventListener('resize',fit); fit();
+  const h=parseInt((location.hash||'#1').slice(1),10); show(isNaN(h)?0:h-1);
+  if(/[?&]nav=1/.test(location.search)) toggleNav(true);
+  hud.classList.add('show'); setTimeout(()=>{ if(!showCounter) hud.classList.remove('show'); },4000);
+})();
+</script>
+</body>
+</html>

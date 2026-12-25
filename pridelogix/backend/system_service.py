@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import tempfile
 import zipfile
 from contextlib import closing
@@ -21,11 +22,11 @@ from model.staffing.policy import (
 )
 from pridelogix.backend.clock_engine import drain_due_events
 from pridelogix.backend.crew_scheduler import SOLVER_NAME, solve_shift_schedule
-from pridelogix.backend.database import backup, connect
+from pridelogix.backend.database import backup, connect, initialize, table_names
 from pridelogix.backend.forecasting import latest_formal_monthly_issue, publish_causal_monthly_forecasts
 from pridelogix.backend.history.importer import HistoryValidationError, import_history
 from pridelogix.backend.history.runtime import bump_change_version, get_state, set_state
-from pridelogix.backend.history.schema import file_sha256, to_utc_iso
+from pridelogix.backend.history.schema import TEMPLATE_TABLES, file_sha256, to_utc_iso
 from pridelogix.backend.history.template import create_blank_template
 from pridelogix.backend.paths import (
     ensure_database_layout,
@@ -38,6 +39,19 @@ from pridelogix.backend.staffing_service import load_verified_transferred_ppo, r
 from pridelogix.backend.transactions import write_transaction
 
 MAX_MODEL_ZIP_BYTES = 250 * 1024 * 1024  # 250 MB upper bound for multi-checkpoint bundles
+MAX_BACKUP_SQLITE_BYTES = 500 * 1024 * 1024  # 500 MB upper bound for runtime SQLite backups
+SQLITE_HEADER_MAGIC = b"SQLite format 3\x00"
+REQUIRED_RUNTIME_TABLES = frozenset({
+    "alembic_version",
+    "bookings",
+    "customers",
+    "import_journal",
+    "manager_days",
+    "manager_requests",
+    "runtime_state",
+    "staffing_decisions",
+    "weekly_roster_defaults",
+})
 
 
 def ensure_blank_template(db_path: Path) -> Path:
@@ -550,13 +564,114 @@ def delete_model_bundle(db_path: Path, bundle_id: str, now_myt: datetime) -> dic
     }
 
 
+def _inspect_backup_sqlite(path: Path) -> dict[str, Any]:
+    """Validate that a SQLite file is a healthy PrideLogix runtime database backup."""
+    target = Path(path).resolve()
+    if not target.is_file():
+        raise ValueError(f"Backup file not found: {target.name}")
+    with target.open("rb") as fh:
+        header = fh.read(16)
+    if header != SQLITE_HEADER_MAGIC:
+        raise ValueError("Selected file is not a valid SQLite 3 database.")
+
+    try:
+        with closing(connect(target, readonly=True, timeout=5)) as conn:
+            ic = conn.execute("PRAGMA integrity_check").fetchall()
+            if ic != [("ok",)]:
+                raise ValueError(f"Backup SQLite integrity check failed: {ic[:3]}")
+            tables = table_names(conn)
+            if set(TEMPLATE_TABLES).issubset(tables) and "bookings" not in tables:
+                raise ValueError(
+                    "This file is a 17-table operations log exchange file, not a database backup. "
+                    "Upload it in 'Import operations log (.sqlite)' above instead."
+                )
+            missing = sorted(REQUIRED_RUNTIME_TABLES - tables)
+            if missing:
+                raise ValueError(
+                    f"File is not a PrideLogix runtime database backup (missing tables: {', '.join(missing[:5])})."
+                )
+            fk = conn.execute("PRAGMA foreign_key_check").fetchall()
+            if fk:
+                raise ValueError(f"Backup contains invalid foreign-key references ({len(fk)} violation(s)).")
+            ver_row = conn.execute("SELECT version_num FROM alembic_version LIMIT 1").fetchone()
+            alembic_ver = str(ver_row[0]) if ver_row else "unknown"
+            bookings_cnt = int(conn.execute("SELECT COUNT(*) FROM bookings").fetchone()[0])
+            requests_cnt = int(conn.execute("SELECT COUNT(*) FROM manager_requests").fetchone()[0])
+            customers_cnt = int(conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0])
+            imports_cnt = int(conn.execute("SELECT COUNT(*) FROM import_journal").fetchone()[0])
+    except sqlite3.DatabaseError as exc:
+        raise ValueError(f"Could not read SQLite backup: {exc}") from exc
+
+    return {
+        "alembic_version": alembic_ver,
+        "table_count": len(tables),
+        "bookings": bookings_cnt,
+        "requests": requests_cnt,
+        "customers": customers_cnt,
+        "imports": imports_cnt,
+    }
+
+
+def resolve_local_backup_path(db_path: Path, filename: str) -> Path:
+    """Resolve a filename strictly inside `<db_dir>/backups/` without path traversal."""
+    clean = Path(filename).name
+    if not clean or clean != filename or clean in (".", "..") or "/" in filename or "\\" in filename:
+        raise ValueError(f"Invalid backup filename: {filename!r}")
+    backups_dir = ensure_database_layout(db_path.resolve().parent)["backups"].resolve()
+    candidate = (backups_dir / clean).resolve()
+    if candidate.parent != backups_dir or not candidate.is_file():
+        raise ValueError(f"Backup file {clean!r} was not found in {backups_dir}.")
+    return candidate
+
+
+def list_local_backups(db_path: Path) -> dict[str, Any]:
+    """List saved local SQLite backups under `<db_dir>/backups/`, newest first."""
+    backups_dir = ensure_database_layout(db_path.resolve().parent)["backups"].resolve()
+    items: list[dict[str, Any]] = []
+    for entry in sorted(backups_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+        if not entry.is_file() or entry.suffix.lower() not in (".sqlite", ".db"):
+            continue
+        stat = entry.stat()
+        modified_iso = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(timespec="seconds")
+        kind = "pre_restore" if entry.name.startswith("pre-restore-") else "manual"
+        try:
+            summary = _inspect_backup_sqlite(entry)
+            items.append({
+                "filename": entry.name,
+                "kind": kind,
+                "size_bytes": stat.st_size,
+                "modified_at": modified_iso,
+                "valid": True,
+                "summary": summary,
+                "error": None,
+            })
+        except Exception as exc:
+            items.append({
+                "filename": entry.name,
+                "kind": kind,
+                "size_bytes": stat.st_size,
+                "modified_at": modified_iso,
+                "valid": False,
+                "summary": None,
+                "error": str(exc),
+            })
+    return {
+        "backups_dir": str(backups_dir),
+        "backups": items,
+    }
+
+
 def create_local_backup(db_path: Path) -> dict[str, Any]:
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     layout = ensure_database_layout(db_path.resolve().parent)
     target = layout["backups"] / f"{db_path.stem}-{ts}.sqlite"
+    if target.exists():
+        ts_us = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        target = layout["backups"] / f"{db_path.stem}-{ts_us}.sqlite"
     backup(db_path, target)
     return {
         "status": "created",
+        "filename": target.name,
         "backup_path": str(target),
         "sha256": file_sha256(target),
         "size_bytes": target.stat().st_size,
@@ -564,12 +679,135 @@ def create_local_backup(db_path: Path) -> dict[str, Any]:
     }
 
 
+def restore_database_from_file(
+    db_path: Path,
+    source_path: Path,
+    now_myt: datetime,
+    *,
+    source_label: str | None = None,
+) -> dict[str, Any]:
+    """Atomically restore `db_path` online from a verified PrideLogix SQLite backup.
+
+    Saves a `pre-restore-*.sqlite` safety snapshot first, stages and migrates the backup
+    in a temp directory, uses SQLite's native online Backup API (`Connection.backup`) to
+    replace the live WAL database cleanly without restart, clears cached DRL policies, and
+    bumps `change_version` so all open browser tabs refresh immediately.
+    """
+    db_resolved = db_path.resolve()
+    src_resolved = Path(source_path).resolve()
+    if src_resolved == db_resolved:
+        raise ValueError("Cannot restore a database onto itself.")
+
+    # 1. Validate source backup strictly before touching live database
+    _inspect_backup_sqlite(src_resolved)
+
+    layout = ensure_database_layout(db_resolved.parent)
+    safety_path: Path | None = None
+    prev_cv = 0
+
+    with tempfile.TemporaryDirectory(prefix="pridelogix-restore-stage-") as tmp:
+        staged = Path(tmp) / "staged-restore.sqlite"
+        # Copy via SQLite backup API to guarantee consistent standalone snapshot, then upgrade schema if needed
+        backup(src_resolved, staged)
+        initialize(staged, allow_populated=True)
+        restored_summary = _inspect_backup_sqlite(staged)
+
+        # Read previous change_version & capture an automatic pre-restore safety snapshot of current live DB
+        if db_resolved.is_file():
+            try:
+                with closing(connect(db_resolved, readonly=True, timeout=5)) as cur_conn:
+                    prev_cv = int((get_state(cur_conn, "change_version", {"version": 0}) or {}).get("version", 0))
+            except Exception:
+                prev_cv = 0
+            try:
+                ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                cand_safety = layout["backups"] / f"pre-restore-{ts}.sqlite"
+                if cand_safety.exists():
+                    ts_us = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+                    cand_safety = layout["backups"] / f"pre-restore-{ts_us}.sqlite"
+                backup(db_resolved, cand_safety)
+                safety_path = cand_safety
+            except Exception:
+                safety_path = None
+
+        # 2. Online atomic restore into live schedule.db via SQLite's official Backup API
+        with closing(connect(staged, readonly=True, timeout=15)) as src_conn, closing(
+            connect(db_resolved, timeout=15)
+        ) as dst_conn:
+            src_conn.backup(dst_conn)
+            try:
+                dst_conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            except sqlite3.OperationalError:
+                pass
+            dst_conn.execute("PRAGMA journal_mode = WAL")
+
+    # 3. Verify schema & foreign keys, evict DRL policy cache, and guarantee change_version advances
+    initialize(db_resolved, allow_populated=True)
+    clear_policy_cache()
+
+    now_utc = to_utc_iso(now_myt)
+    label = source_label or src_resolved.name
+    with write_transaction(db_resolved) as conn:
+        restored_cv = int((get_state(conn, "change_version", {"version": 0}) or {}).get("version", 0))
+        next_cv = max(prev_cv, restored_cv) + 1
+        set_state(
+            conn,
+            "change_version",
+            {
+                "version": next_cv,
+                "updated_at": now_myt.isoformat(),
+                "reason": f"backup_restored:{label}",
+            },
+            now_utc,
+        )
+
+    refreshed = drain_due_events(db_resolved, now_myt)
+    return {
+        "status": "restored",
+        "source_name": label,
+        "safety_backup_filename": safety_path.name if safety_path else None,
+        "safety_backup_path": str(safety_path) if safety_path else None,
+        "summary": restored_summary,
+        "clock_actions": refreshed["actions_taken"],
+        "change_version": refreshed["status"]["change_version"] or next_cv,
+    }
+
+
+def restore_database_from_bytes(
+    db_path: Path,
+    filename: str,
+    content: bytes,
+    now_myt: datetime,
+) -> dict[str, Any]:
+    if not content:
+        raise ValueError("Uploaded backup file is empty.")
+    if len(content) > MAX_BACKUP_SQLITE_BYTES:
+        raise ValueError("Uploaded backup file exceeds the 500 MB safety limit.")
+    if content[:16] != SQLITE_HEADER_MAGIC:
+        raise ValueError("Uploaded file is not a valid SQLite 3 database.")
+
+    safe_name = Path(filename or "backup.sqlite").name
+    with tempfile.TemporaryDirectory(prefix="pridelogix-restore-upload-") as tmp:
+        staged_upload = Path(tmp) / safe_name
+        staged_upload.write_bytes(content)
+        return restore_database_from_file(db_path, staged_upload, now_myt, source_label=safe_name)
+
+
 def import_history_file(db_path: Path, source_path: Path, now_myt: datetime) -> dict[str, Any]:
     """Validate, import operations log, publish causal monthly forecasts, and refresh DRL staffing decisions."""
     try:
         result = import_history(source_path, db_path, now=now_myt)
     except HistoryValidationError as error:
-        return {"status": "invalid", "validation": error.report}
+        hint: str | None = None
+        try:
+            _inspect_backup_sqlite(source_path)
+            hint = (
+                "This file is a full 43-table PrideLogix database backup (schedule.db snapshot), "
+                "not a 17-table operations log. Use 'Database backups & restore' below to restore it."
+            )
+        except Exception:
+            hint = None
+        return {"status": "invalid", "validation": error.report, "hint": hint}
     validation = result.pop("validation")
     change_version = result.pop("change_version")
 

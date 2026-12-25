@@ -4,9 +4,9 @@
 
 A reproducible, library-first Deep Reinforcement Learning (DRL) framework and interactive visual manager workspace for **two-phase sequential inbound manpower scheduling** at a single-bay logistics warehouse (**PrideLogix**, Malaysia).
 
-- **Complete Rubric Submission Package:** [`submission/DRL-Pridelogix/`](submission/DRL-Pridelogix/README.md) (5-page PDF report + appendices, non-specialist visual poster, 10-minute interactive HTML pitch deck + Q&A notes, 300-DPI figures, verified checkpoints, and importable demo SQLite files)
+- **Complete Rubric Submission Package:** [`submission/DRL-Pridelogix/`](submission/DRL-Pridelogix/README.md) (native Word `.docx` + print-verified PDF technical report + Appendices A & B, 5-page CVPR/NeurIPS visual poster, 300-DPI figures, verified checkpoints, and importable demo SQLite files)
 - **Verified Evaluation Tables:** [`results/coursework-study/evaluation_tables.md`](results/coursework-study/evaluation_tables.md)
-- **Archived Iteration Plans:** [`archived/plans/`](archived/plans/README.md)
+- **Internal Team Technical Discussion:** [`docs/`](docs/coursework-study-report.md) (includes archived iteration plans in [`docs/archived/plans/`](docs/archived/plans/README.md))
 
 ---
 
@@ -81,7 +81,7 @@ $py = '.\.venv\Scripts\python.exe'
 # 2. Verify all SHA-256 digests, replay held-out worlds bit-for-bit, validate 12 SQLites & regenerate figures
 & $py -B evaluate.py
 
-# 3. Run full automated verification suite (114 tests: Gymnasium, causality, physics, CP-SAT, hot-plug DRL, APIs)
+# 3. Run core DRL & governance verification suite (45 tests across 8 modules: Gymnasium, causality, physics, CP-SAT, hot-plug DRL, backup/restore)
 & $py -B -m unittest discover -s tests -v
 ```
 
@@ -100,7 +100,7 @@ $env:OMP_NUM_THREADS = '1'; $env:OPENBLAS_NUM_THREADS = '1'
 
 ## 4. Visual Manager Workspace & Hot-Plug DRL Demo
 
-The full redesigned **PrideLogix Visual Manager Workspace** (synced with `Pridelogix-App` `84f15e8`: weekly Shift Work calendar, compact Roster & Staffing, 2-week PPO+/DQN+ + 24-month Advance Planning, 3-tab Client Analysis, and Operations Settings with **Hot-Plug DRL Model Upload**) runs directly from this repo:
+The full redesigned **PrideLogix Visual Manager Workspace** (synced with `Pridelogix-App` commits `84f15e8` & `4cef6d6`: weekly Shift Work calendar, compact Roster & Staffing, 2-week PPO+/DQN+ + 24-month Advance Planning, 3-tab Client Analysis, and Operations Settings with **Hot-Plug DRL Model Upload**, **Future-Arrival Archive Guard**, and **One-Click Online Database Backup & Restore**) runs directly from this repo:
 
 ```powershell
 $py = '.\.venv\Scripts\python.exe'
@@ -138,9 +138,9 @@ DRL-Pridelogix/
 │   ├── synthetic/coursework-v4/       # 38 immutable SQLite+CSV worlds (gitignored; regenerated via worlds.py)
 │   └── importable_sqlite/             # 12 validated pridelogix.history.1 .sqlite logs (10 training + 2 stress)
 ├── results/coursework-study/          # 20 trained checkpoints, manifests, CSVs, SHA256SUMS.txt & 6 figures
-├── submission/DRL-Pridelogix/         # Complete XMUM.OAA - 100/2/8-V3.0 rubric deliverables folder
-├── archived/                          # Archived historical plans (01–12 + evidence) & legacy verification docs
-└── tests/                             # 114 automated unit, causality, physics, CP-SAT, hot-plug & API tests
+├── submission/DRL-Pridelogix/         # Complete XMUM.OAA - 100/2/8-V3.0 rubric deliverables (.docx/.pdf report, 5-page poster, figures, artifacts)
+├── docs/                              # Internal team technical notes, study report, discussion deck & archived plans (01–12)
+└── tests/                             # 45 automated core DRL, causality, physics, CP-SAT, hot-plug & backup/restore tests (8 modules)
 ```
 
 ## 6. Data Privacy & Limitations (Malaysia PDPA 2010)
