@@ -13,18 +13,33 @@ from __future__ import annotations
 from calendar import monthrange
 from collections import defaultdict
 from datetime import date, datetime, timedelta
-from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
 
-from pridelogix.backend.database import digest
-from pridelogix.backend.working_day import roster_limit
-from pridelogix.backend.history import snapshot_as_of
-from pridelogix.backend.history.schema import LOCAL_TZ, parse_aware_ts
+from model.staffing.config import digest
+from pridelogix.calendar import SimulationRules
+from pridelogix.history.schema import LOCAL_TZ, parse_aware_ts
 from pridelogix.inbound import estimate as ref_estimate, target_crew
 from pridelogix.pilot import MINIMUM
-from website_deployment.simulation_rules import SimulationRules
+
+DEFAULT_STAFF = (7, 7, 7, 7, 7, 5, 0)
+
+
+def roster_limit(snapshot: dict[str, Any], day: date) -> tuple[int, str]:
+    """A zero override is a deliberate limit. Never look up a newer roster during replay."""
+    key = day.isoformat()
+    if key in snapshot["roster_overrides"]:
+        return int(snapshot["roster_overrides"][key]["headcount"]), "date_override"
+    daily = snapshot.get("day_rosters", {}).get(key)
+    if daily is not None:
+        return daily, "day_roster"
+    weekday = day.weekday()
+    weekly = snapshot["weekly_defaults"].get(weekday)
+    if weekly is not None:
+        return (0 if weekly["closed"] else int(weekly["headcount"])), "weekly_default"
+    return DEFAULT_STAFF[weekday], "warehouse_default"
+
 
 def shift_month(year: int, month: int, delta: int) -> tuple[int, int]:
     total = year * 12 + (month - 1) + delta
@@ -72,7 +87,7 @@ def _historical_weekday_arrival_rate(snap: dict[str, Any], as_of: datetime) -> t
 
 
 def build_seven_day_outlook(
-    db_or_snap: Path | dict[str, Any],
+    snap: dict[str, Any],
     as_of: datetime,
     *,
     horizon_days: int = 7,
@@ -81,8 +96,6 @@ def build_seven_day_outlook(
 ) -> dict[str, Any]:
     """Produce rolling 7 calendar days starting tomorrow in MYT without double counting."""
     as_of_myt = as_of.astimezone(LOCAL_TZ)
-    db_path = Path(db_or_snap) if isinstance(db_or_snap, (str, Path)) else None
-    snap = snapshot_as_of(db_path, as_of_myt) if db_path is not None else db_or_snap
 
     closed_set = {date.fromisoformat(d) for d in snap["closed_days"]}
     eff_rules = rules or SimulationRules(closed_dates=closed_set)
@@ -271,15 +284,13 @@ def build_seven_day_outlook(
 
 
 def build_next_month_outlook(
-    db_or_snap: Path | dict[str, Any],
+    snap: dict[str, Any],
     as_of: datetime,
     *,
     is_formal_issue: bool = False,
 ) -> dict[str, Any]:
     """Summarise the next calendar month (1..end) by customer and warehouse without repeating 7-day rows."""
     as_of_myt = as_of.astimezone(LOCAL_TZ)
-    db_path = Path(db_or_snap) if isinstance(db_or_snap, (str, Path)) else None
-    snap = snapshot_as_of(db_path, as_of_myt) if db_path is not None else db_or_snap
 
     cur_d = as_of_myt.date()
     ny, nm = shift_month(cur_d.year, cur_d.month, 1)

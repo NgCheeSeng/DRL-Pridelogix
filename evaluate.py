@@ -1,16 +1,17 @@
 """Reproducible held-out evaluation, integrity verification, and figure generator for DRL-Pridelogix.
 
 Usage:
-    python evaluate.py                                        # Verify & regenerate all tables and charts
-    python evaluate.py --run results/coursework-study         # Specify study directory
-    python evaluate.py --skip-replay                          # Verify digests & charts without re-running rollouts
+    python evaluate.py --run PATH --dataset PATH --importable PATH
+    python evaluate.py --run PATH --skip-replay  # Refresh charts from sealed rollouts
 """
 from __future__ import annotations
 
 import argparse
+from io import BytesIO
 import json
 from pathlib import Path
 from typing import Any
+from zipfile import ZipFile
 
 import matplotlib
 matplotlib.use("Agg")
@@ -26,9 +27,9 @@ from model.staffing.data.projection import Ledger
 from model.staffing.forecasting.models import predict, train_panels
 from model.staffing.forecasting.panel import panel
 from model.staffing.simulation.world import World
-from pridelogix.backend.history.schema import file_sha256
-from pridelogix.backend.history.validator import validate_history_source
-from pridelogix.backend.staffing_service import load_verified_transferred_ppo
+from pridelogix.history.schema import HISTORY_CONTRACT, file_sha256
+from pridelogix.history.validator import validate_history_source
+from model.staffing.coursework.reference import load_frozen_reference
 
 
 PALETTE = {
@@ -75,18 +76,32 @@ def verify_checksums(run_dir: Path) -> int:
         if not line.strip():
             continue
         expected, rel = line.split("  ", 1)
-        fp = run_dir / rel
-        if not fp.is_file() or file_sha256(fp) != expected:
+        fp = (run_dir / rel).resolve()
+        if not fp.is_relative_to(run_dir.resolve()) or not fp.is_file() or file_sha256(fp) != expected:
             raise ValueError(f"SHA-256 checksum mismatch: {rel}")
         checked += 1
     return checked
 
 
-def replay_verify_heldout(run_dir: Path) -> int:
-    """Reload selected checkpoints fresh on CPU and reproduce exact Normal + Delay-Storm held-out results."""
+def replay_verify_heldout(run_dir: Path, dataset: Path | None = None) -> int:
+    """Check breaches, hours, return and legal actions for Normal and Delay Storm."""
     protocol = read(run_dir / "protocol.json")
     manifest = read(run_dir / "manifest.json")
-    ds = Path(protocol["dataset"])
+    # The recorded path is provenance. A relocated coursework archive has its own worlds.
+    local = ROOT / "data" / "synthetic" / "coursework-v4"
+    ds = dataset if dataset is not None else (
+        local if run_dir == ROOT / "results" / "coursework-study" else Path(protocol["dataset"])
+    )
+    if not (ds / "bundle.json").is_file():
+        raise FileNotFoundError(
+            f"No bundle.json under {ds}. Run python -m model.staffing.coursework.worlds "
+            "or supply --dataset PATH."
+        )
+    catalog = read(ds / "bundle.json")
+    if catalog["config"] != protocol["config"] or catalog["warehouse"] != protocol["warehouse"]:
+        raise ValueError("Dataset configuration differs from the frozen study protocol")
+    if file_sha256(ds / "bundle.json") != protocol["input_digest"]:
+        print("[verify] Dataset digest differs from the original. Checking world manifests and replay KPIs.")
     k_val = float(protocol["K"])
     quick = bool(protocol.get("quick", False))
     splits = protocol["config"]["splits"]
@@ -574,33 +589,94 @@ def format_markdown_report(run_dir: Path) -> str:
     return "\n".join(lines) + "\n"
 
 
+def verify_importable_histories(directory: Path) -> int:
+    """Verify the manifest and read-only validation of each SQLite exchange file."""
+    manifest = read(directory / "manifest.json")
+    files = {Path(entry["path"]).name: entry["sha256"] for entry in manifest["files"]}
+    sqlites = {path.name: path for path in directory.glob("*.sqlite")}
+    if (
+        manifest["contract"] != HISTORY_CONTRACT or not files
+        or len(manifest["files"]) != manifest["exported_count"] or len(manifest["files"]) != len(files)
+        or set(files) != set(sqlites)
+    ):
+        raise ValueError(f"SQLite exchange inventory differs from the manifest in {directory}")
+    for name, path in sorted(sqlites.items()):
+        if file_sha256(path) != files[name]:
+            raise ValueError(f"Importable SQLite checksum mismatch: {name}")
+        report = validate_history_source(path)
+        if not report["valid"] or report["contract"] != HISTORY_CONTRACT:
+            raise ValueError(f"Importable SQLite failed validation: {name}: {report['errors'][:3]}")
+    return len(sqlites)
+
+
+def export_selected(run_dir: Path, out: Path) -> None:
+    """Package the exact validation winners and their frozen protocol for the app loader."""
+    protocol_file = run_dir / "protocol.json"
+    protocol = read(protocol_file)
+    run_manifest = read(run_dir / "manifest.json")
+    if protocol["quick"] or file_sha256(protocol_file) != run_manifest["protocol"]:
+        raise ValueError("A verified full-run protocol is required to export checkpoints")
+    selected = run_manifest["selected"]
+    if set(selected) != {"ppo-0", "ppo-1", "dqn-0", "dqn-1"}:
+        raise ValueError("The manifest must select all four learner variants")
+    manifest = {
+        "active_model": "ppo-1",
+        "contract": run_manifest["contract"],
+        "protocol": run_manifest["protocol"],
+        "selected": selected,
+    }
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as bundle:
+        bundle.write(protocol_file, "protocol.json")
+        bundle.writestr("manifest.json", json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+        for selector, entry in selected.items():
+            name = entry["file"]
+            checkpoint = (run_dir / name).resolve(strict=True)
+            family = [
+                row for row in run_manifest["candidates"]
+                if f"{row['algorithm']}-{int(row['enabled'])}" == selector
+            ]
+            if (
+                not family or entry != min(family, key=lambda row: tuple(row["rank"]))
+                or name != f"checkpoints/{checkpoint.name}" or not checkpoint.is_relative_to(run_dir)
+                or entry["sha256"] != file_sha256(checkpoint)
+            ):
+                raise ValueError(f"Invalid validation winner for {selector}")
+            bundle.write(checkpoint, name)
+    with out.open("xb") as export:
+        export.write(buffer.getbuffer())
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="DRL-Pridelogix reproducible evaluation & figure verifier")
-    parser.add_argument("--run", type=Path, default=ROOT / "results" / "coursework-study")
-    parser.add_argument("--importable", type=Path, default=ROOT / "data" / "importable_sqlite")
+    parser.add_argument("--run", type=Path, required=True, help="Completed study directory")
+    parser.add_argument("--dataset", type=Path, help="Regenerated synthetic worlds containing bundle.json")
+    parser.add_argument("--importable", type=Path, help="SQLite exchange directory with manifest.json")
     parser.add_argument("--skip-replay", action="store_true")
+    parser.add_argument("--export", type=Path, help="New portable ZIP with the four validation-selected checkpoints")
     args = parser.parse_args(argv)
+    if args.export is not None:
+        if args.skip_replay:
+            parser.error("--export requires held-out replay")
+        if args.export.exists() or args.export.suffix.lower() != ".zip":
+            parser.error("--export must be a new .zip path")
 
     run_dir = args.run.resolve(strict=True)
     n_sums = verify_checksums(run_dir)
     print(f"[verify] Verified {n_sums} SHA-256 checksums in {run_dir}")
 
     if not args.skip_replay:
-        n_rep = replay_verify_heldout(run_dir)
-        print(f"[verify] Reproduced {n_rep} deterministic held-out Normal + Delay-Storm world rollouts bit-for-bit (0 hard violations)")
+        n_rep = replay_verify_heldout(run_dir, args.dataset)
+        print(f"[verify] Matched {n_rep} Normal and Delay Storm rollouts on breaches, staff-hours and return (0 rejected actions)")
 
     # Verify frozen Pridelogix-App drop-in reference bundle
-    app_bundle = load_verified_transferred_ppo()
+    app_bundle = load_frozen_reference()
     print(f"[verify] Frozen Pridelogix-App PPO+ drop-in reference valid: {app_bundle['checkpoint_sha256'][:16]}... (contract={app_bundle['contract_id']})")
 
-    # Verify all importable SQLites if present
-    if args.importable.is_dir():
-        sqlites = sorted(args.importable.glob("*.sqlite"))
-        for sq in sqlites:
-            rep = validate_history_source(sq)
-            if not rep["valid"]:
-                raise ValueError(f"Importable SQLite failed validation: {sq.name}")
-        print(f"[verify] Validated {len(sqlites)} PrideLogix importable operations-log .sqlite files (0 schema/chronology errors)")
+    histories = args.importable or ROOT / "data" / "importable_sqlite"
+    if args.importable is not None or args.export is not None or histories.is_dir():
+        history_count = verify_importable_histories(histories)
+        print(f"[verify] Validated {history_count} PrideLogix importable SQLite files against the manifest (0 errors)")
 
     figs = generate_figures(run_dir, run_dir / "figures")
     print(f"[figures] Generated {len(figs)} publication figures in {run_dir / 'figures'}")
@@ -608,6 +684,9 @@ def main(argv: list[str] | None = None) -> int:
     md = format_markdown_report(run_dir)
     (run_dir / "evaluation_tables.md").write_text(md, encoding="utf-8")
     print("\n" + md)
+    if args.export is not None:
+        export_selected(run_dir, args.export)
+        print(f"[export] Wrote {args.export} ({file_sha256(args.export)})")
     return 0
 
 

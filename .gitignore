@@ -17,7 +17,6 @@ __pycache__/
 *.sqlite3
 *.sqlite3-*
 !database/templates/PrideLogix-operations-log-template.sqlite
-!submission/DRL-Pridelogix/code_and_artifacts/demo_sqlite/*.sqlite
 /database/backups/
 /database/imports/
 /database/logs/
@@ -46,3 +45,6 @@ __pycache__/
 /pridelogix/frontend/test-results/
 /pridelogix/frontend/playwright-report/
 /pridelogix/frontend/*.tsbuildinfo
+
+# Local coursework submission package
+/submission/DRL-Pridelogix/

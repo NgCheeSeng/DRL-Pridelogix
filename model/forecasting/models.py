@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from catboost import CatBoostClassifier, CatBoostRegressor
 
-from pridelogix.backend.history.schema import file_sha256
+from pridelogix.history.schema import file_sha256
 
 from .panel import METRICS, TARGETS, build_monthly_panel, load_canonical_events
 
