@@ -17,9 +17,9 @@ from typing import Any
 from model.staffing.config import MYT, W, day_at, days, hours, instant, minute, month, neighbor, read
 from model.staffing.data.projection import Ledger
 from model.staffing.simulation.warehouse import Warehouse
-from pridelogix.backend.history.schema import LOCAL_TZ, file_sha256
-from pridelogix.backend.history.template import create_blank_template
-from pridelogix.backend.history.validator import validate_history_source
+from pridelogix.history.schema import LOCAL_TZ, file_sha256
+from pridelogix.history.template import create_blank_template
+from pridelogix.history.validator import validate_history_source
 from pridelogix.inbound import target_crew
 
 from .worlds import load_coursework_world

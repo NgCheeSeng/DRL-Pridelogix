@@ -11,14 +11,14 @@ from datetime import datetime
 from pathlib import Path
 
 from model.forecasting import (
+    build_next_month_outlook,
     build_monthly_panel,
     build_seven_day_outlook,
     load_canonical_events,
     run_backtest,
     verify_backtest,
 )
-from pridelogix.backend.forecasting import latest_formal_monthly_issue, manager_outlook
-from pridelogix.backend.history import create_sample_fixture, import_history
+from pridelogix.history import create_sample_fixture
 
 
 class ForecastingAndOutlookTests(unittest.TestCase):
@@ -26,15 +26,14 @@ class ForecastingAndOutlookTests(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
     def test_dec_28_year_rollover_7day_and_january_summary_no_duplication(self):
-        sample = self.root / "sample.sqlite"
-        db = self.root / "sandbox.db"
-        create_sample_fixture(sample, seed=4201, months=25)
-        import_history(sample, db)
-
         as_of = datetime.fromisoformat("2026-12-28T09:00:00+08:00")
-        out = manager_outlook(db, as_of, persist=True)
-        seven = out["next_seven_days"]
-        nxt = out["next_month"]
+        snapshot = {
+            "customers": {}, "preferences": {}, "closed_days": ["2027-01-01"],
+            "weekly_defaults": {}, "roster_overrides": {}, "requests": [],
+        }
+        seven = build_seven_day_outlook(snapshot, as_of)
+        nxt = build_next_month_outlook(snapshot, as_of)
+        self.assertEqual(seven["fallback_label"], "sparse_history_booking_based")
 
         self.assertEqual(seven["window_start"], "2026-12-29")
         self.assertEqual(seven["window_end"], "2027-01-04")
@@ -56,10 +55,6 @@ class ForecastingAndOutlookTests(unittest.TestCase):
         wh = nxt["warehouse"]
         self.assertLessEqual(wh["p10_hours"], wh["p50_hours"])
         self.assertLessEqual(wh["p50_hours"], wh["p90_hours"])
-        # No formal monthly issue imported -> PPO+ verified status MUST be False
-        self.assertFalse(out["ppo_monthly_issue_status"]["current_verified"])
-        self.assertIsNone(latest_formal_monthly_issue(db, "2026-12", as_of))
-
     def test_no_double_counting_confirmed_vs_expected_and_carried_backlog_once(self):
         # Construct deterministic in-memory snapshot:
         # Historical Mondays averaged 3 arrivals (12h); tomorrow (Mon 2026-12-21) already has 2 confirmed bookings
@@ -188,13 +183,6 @@ class ForecastingAndOutlookTests(unittest.TestCase):
 
         # All x_* features for 2026-12 (issued at Nov 30 close) MUST remain bit-for-bit identical!
         self.assertTrue(dec_before[x_cols].reset_index(drop=True).equals(dec_after[x_cols].reset_index(drop=True)))
-
-        # Verify rejected requests count in demand (request target) and NEVER as gate arrival (arrival target)
-        db = self.root / "zero-hist.db"
-        import_history(sample, db)
-        zero_as_of = datetime.fromisoformat("2025-01-15T09:00:00+08:00")
-        sparse_seven = build_seven_day_outlook(db, zero_as_of, horizon_days=7)
-        self.assertEqual(sparse_seven["fallback_label"], "sparse_history_booking_based")
 
     def test_backtest_cli_and_verify_pass_with_ordered_quantiles_and_no_pii(self):
         sample = self.root / "sample.sqlite"

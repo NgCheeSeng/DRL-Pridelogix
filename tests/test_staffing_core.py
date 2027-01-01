@@ -97,7 +97,7 @@ class Contracts(unittest.TestCase):
 
     def test_masked_dqn_exploration_targets_and_stale_model(self):
         import torch
-        from model.staffing.agents import MaskableDoubleDQN, _mask_from_obs_tensor, load_agent_policy
+        from model.staffing.agents import MaskableDoubleDQN, _mask_from_obs_tensor, load_agent_policy, save_agent
         w=deepcopy(self.w)
         w.supply[w.days[0]]=Supply(8,2,3)
         env=InboundStaffingEnv([w])
@@ -114,6 +114,13 @@ class Contracts(unittest.TestCase):
             agent.q_net.q_net[-1].bias.copy_(torch.arange(W.max_headcount+1))
         agent.exploration_rate=0
         self.assertTrue(np.array_equal(agent._sample_action(0)[0],limits))
+        obs, _ = env.reset()
+        valid_path = self.root / "valid-dqn.zip"
+        save_agent(agent, valid_path)
+        loaded = load_agent_policy("dqn", valid_path)
+        self.assertEqual(loaded(obs, env.valid_action_mask()), 8)
+        env.step(6)
+        self.assertEqual(loaded(agent._last_obs[1], env.valid_action_mask()), 3)
         agent.contract_id="stale"
         file=self.root/"incompatible.zip"
         agent.save(file)

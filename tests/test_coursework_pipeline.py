@@ -13,8 +13,8 @@ from model.staffing.config import CONTRACT, ROOT
 from model.staffing.data.projection import Ledger
 from model.staffing.env import InboundStaffingEnv, OBS_NAMES, SCALES
 from model.staffing.simulation.world import World
-from pridelogix.backend.history.validator import validate_history_source
-from pridelogix.backend.staffing_service import load_verified_transferred_ppo
+from pridelogix.history.validator import validate_history_source
+from model.staffing.coursework.reference import load_frozen_reference
 
 
 class CourseworkPipelineTests(unittest.TestCase):
@@ -80,7 +80,7 @@ class CourseworkPipelineTests(unittest.TestCase):
             self.assertGreater(info["crew_intervals"], 200)
 
     def test_frozen_app_dropin_bundle_verified(self) -> None:
-        bundle = load_verified_transferred_ppo()
+        bundle = load_frozen_reference()
         self.assertEqual(bundle["contract_id"], "v4.two-phase.1")
         self.assertEqual(
             bundle["checkpoint_sha256"],

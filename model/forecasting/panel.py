@@ -1,7 +1,6 @@
 """Calendar-dated strictly causal forecasting panel builder (demand vs. arrivals).
 
-Reads either a PrideLogix history exchange file (`pridelogix.history.1`) or an active working
-database read-only. Strictly filters every input by `recorded_at <= cutoff` and excludes outbound
+Reads a PrideLogix history exchange file (`pridelogix.history.1`) in read-only mode. Strictly filters every input by `recorded_at <= cutoff` and excludes outbound
 rows, contact details, OMS references, free-text notes, and hidden simulator workloads.
 """
 from __future__ import annotations
@@ -17,7 +16,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from pridelogix.backend.history.schema import HISTORY_CONTRACT, LOCAL_TZ, parse_aware_ts, to_utc_iso
+from pridelogix.history.schema import HISTORY_CONTRACT, LOCAL_TZ, parse_aware_ts, to_utc_iso
 from pridelogix.inbound import estimate as ref_estimate
 
 METRICS = ("containers", "lorries", "pallets", "cartons", "hours")
@@ -51,239 +50,115 @@ def _is_exchange_db(conn: sqlite3.Connection) -> bool:
 
 
 def load_canonical_events(source: Path) -> dict[str, Any]:
-    """Load strictly public, non-PII inbound records from either an exchange DB or working app DB."""
+    """Load strictly public, non-PII inbound records from an exchange SQLite file."""
     src = Path(source).resolve(strict=True)
     with closing(sqlite3.connect(src.as_uri() + "?mode=ro", uri=True)) as conn:
         conn.row_factory = sqlite3.Row
-        if _is_exchange_db(conn):
-            customers = {
-                r["id"]: {
-                    "customer_id": r["id"],
-                    "created_at_utc": to_utc_iso(parse_aware_ts(r["created_at"])),
-                    "segment": r["segment"],
-                }
-                for r in conn.execute("SELECT id, created_at, segment FROM customers ORDER BY id")
+        if not _is_exchange_db(conn):
+            raise ValueError(f"Expected a {HISTORY_CONTRACT} exchange file: {src}")
+        customers = {
+            r["id"]: {
+                "customer_id": r["id"],
+                "created_at_utc": to_utc_iso(parse_aware_ts(r["created_at"])),
+                "segment": r["segment"],
             }
-            preferences = [
-                {
-                    "customer_id": r["customer_id"],
-                    "revision": int(r["revision"]),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                    "preferred_weekday": r["preferred_weekday"],
-                    "arrival_preference": r["arrival_preference"],
-                    "typical_vehicle": r["typical_vehicle"],
-                    "typical_cargo": r["typical_cargo"],
-                    "lead_days": r["lead_days"],
-                }
-                for r in conn.execute("SELECT * FROM customer_preferences ORDER BY customer_id, revision")
-            ]
-            disruptions = [
-                {
-                    "day": r["day"],
-                    "kind": r["kind"],
-                    "scope": r["scope"],
-                    "customer_id": r["customer_id"],
-                    "demand_factor": float(r["demand_factor"]),
-                    "closed": bool(r["closed"]),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                }
-                for r in conn.execute("SELECT * FROM calendar_events ORDER BY day, id")
-            ]
-            weekly_defaults = {
-                int(r["weekday"]): (0 if r["closed"] else int(r["headcount"]))
-                for r in conn.execute("SELECT weekday, headcount, closed FROM weekly_roster_defaults")
+            for r in conn.execute("SELECT id, created_at, segment FROM customers ORDER BY id")
+        }
+        preferences = [
+            {
+                "customer_id": r["customer_id"],
+                "revision": int(r["revision"]),
+                "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
+                "preferred_weekday": r["preferred_weekday"],
+                "arrival_preference": r["arrival_preference"],
+                "typical_vehicle": r["typical_vehicle"],
+                "typical_cargo": r["typical_cargo"],
+                "lead_days": r["lead_days"],
             }
-            roster_overrides = {
-                r["day"]: {
-                    "headcount": int(r["headcount"]),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                }
-                for r in conn.execute("SELECT day, headcount, recorded_at FROM roster_overrides")
+            for r in conn.execute("SELECT * FROM customer_preferences ORDER BY customer_id, revision")
+        ]
+        disruptions = [
+            {
+                "day": r["day"],
+                "kind": r["kind"],
+                "scope": r["scope"],
+                "customer_id": r["customer_id"],
+                "demand_factor": float(r["demand_factor"]),
+                "closed": bool(r["closed"]),
+                "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
             }
-            events_by_req: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            for r in conn.execute("SELECT * FROM request_events ORDER BY recorded_at, id"):
-                events_by_req[r["request_id"]].append({
-                    "kind": r["kind"],
-                    "service_day": r["service_day"],
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                    "effective_at_utc": to_utc_iso(parse_aware_ts(r["effective_at"])),
-                })
-            arrivals_by_req = {
-                r["request_id"]: {
-                    "occurred_at": parse_aware_ts(r["occurred_at"]).astimezone(LOCAL_TZ),
-                    "occurred_at_utc": to_utc_iso(parse_aware_ts(r["occurred_at"])),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                }
-                for r in conn.execute("SELECT request_id, occurred_at, recorded_at FROM arrivals")
+            for r in conn.execute("SELECT * FROM calendar_events ORDER BY day, id")
+        ]
+        weekly_defaults = {
+            int(r["weekday"]): (0 if r["closed"] else int(r["headcount"]))
+            for r in conn.execute("SELECT weekday, headcount, closed FROM weekly_roster_defaults")
+        }
+        roster_overrides = {
+            r["day"]: {
+                "headcount": int(r["headcount"]),
+                "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
             }
-            quants_by_req: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            for r in conn.execute("SELECT * FROM cargo_quantities ORDER BY recorded_at, id"):
-                quants_by_req[r["request_id"]].append({
-                    "kind": r["kind"],
-                    "quantity": r["quantity"],
-                    "unit": r["unit"],
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                })
-            crew_dur_by_req: dict[str, float] = defaultdict(float)
-            for r in conn.execute("SELECT request_id, stage, worker_ids, start_at, end_at FROM crew_intervals"):
-                if r["stage"] == "buffer":
-                    continue
-                w = len(json.loads(r["worker_ids"]))
-                dur_min = (parse_aware_ts(r["end_at"]) - parse_aware_ts(r["start_at"])).total_seconds() / 60.0
-                if w > 0 and dur_min > 0:
-                    crew_dur_by_req[r["request_id"]] += dur_min * ((w / 4.0) ** 0.65)
-            requests = []
-            for r in conn.execute("SELECT * FROM requests ORDER BY submitted_at, id"):
-                if r["direction"] != "inbound":
-                    continue
-                rid = r["id"]
-                fixed, work = ref_estimate(r["vehicle_format"], r["cargo_type"])
-                sub_dt = parse_aware_ts(r["submitted_at"]).astimezone(LOCAL_TZ)
-                requests.append({
-                    "request_id": rid,
-                    "customer_id": r["customer_id"],
-                    "match_links": [],
-                    "requested_day": r["requested_day"],
-                    "submitted_at_utc": to_utc_iso(sub_dt),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                    "lead_days": max(0, (date.fromisoformat(r["requested_day"]) - sub_dt.date()).days),
-                    "vehicle_type": r["vehicle_type"],
-                    "vehicle_format": r["vehicle_format"],
-                    "cargo_type": r["cargo_type"],
-                    "arrival_preference": r["arrival_preference"],
-                    "estimated_quantity": r["estimated_quantity"],
-                    "estimated_unit": r["estimated_unit"],
-                    "ref_hours": (fixed + work) / 60.0,
-                    "events": events_by_req.get(rid, []),
-                    "arrival": arrivals_by_req.get(rid),
-                    "quantities": quants_by_req.get(rid, []),
-                    "observed_4w_minutes": crew_dur_by_req.get(rid),
-                })
-        else:
-            customers = {
-                r["id"]: {
-                    "customer_id": r["id"],
-                    "created_at_utc": to_utc_iso(parse_aware_ts(r["created_at"])),
-                    "segment": r["segment"],
-                }
-                for r in conn.execute("SELECT id, created_at, segment FROM customers ORDER BY id")
+            for r in conn.execute("SELECT day, headcount, recorded_at FROM roster_overrides")
+        }
+        events_by_req: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for r in conn.execute("SELECT * FROM request_events ORDER BY recorded_at, id"):
+            events_by_req[r["request_id"]].append({
+                "kind": r["kind"],
+                "service_day": r["service_day"],
+                "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
+                "effective_at_utc": to_utc_iso(parse_aware_ts(r["effective_at"])),
+            })
+        arrivals_by_req = {
+            r["request_id"]: {
+                "occurred_at": parse_aware_ts(r["occurred_at"]).astimezone(LOCAL_TZ),
+                "occurred_at_utc": to_utc_iso(parse_aware_ts(r["occurred_at"])),
+                "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
             }
-            preferences = [
-                {
-                    "customer_id": r["customer_id"],
-                    "revision": int(r["revision"]),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                    "preferred_weekday": r["preferred_weekday"],
-                    "arrival_preference": r["arrival_preference"],
-                    "typical_vehicle": r["typical_vehicle"],
-                    "typical_cargo": r["typical_cargo"],
-                    "lead_days": r["lead_days"],
-                }
-                for r in conn.execute("SELECT * FROM customer_preferences ORDER BY customer_id, revision")
-            ]
-            disruptions = [
-                {
-                    "day": r["day"],
-                    "kind": r["kind"],
-                    "scope": r["scope"],
-                    "customer_id": r["customer_id"],
-                    "demand_factor": float(r["demand_factor"]),
-                    "closed": bool(r["closed"]),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                }
-                for r in conn.execute("SELECT * FROM calendar_disruptions ORDER BY day, id")
-            ]
-            weekly_defaults = {
-                int(r["weekday"]): (0 if r["closed"] else int(r["headcount"]))
-                for r in conn.execute("SELECT weekday, headcount, closed FROM weekly_roster_defaults")
-            }
-            roster_overrides = {
-                r["day"]: {
-                    "headcount": int(r["headcount"]),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                }
-                for r in conn.execute("SELECT day, headcount, recorded_at FROM roster_overrides")
-            }
-            links_by_req: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            for r in conn.execute(
-                "SELECT request_id, status, resolved_customer_id, reviewed_at, recorded_at FROM customer_match_reviews ORDER BY COALESCE(reviewed_at, recorded_at), id"
-            ):
-                links_by_req[r["request_id"]].append({
-                    "status": r["status"],
-                    "resolved_customer_id": r["resolved_customer_id"],
-                    "known_utc": to_utc_iso(parse_aware_ts(r["reviewed_at"] or r["recorded_at"])),
-                })
-            outcomes_by_req: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            for r in conn.execute(
-                "SELECT request_id, outcome, target_day, recorded_at, effective_at FROM manager_request_outcomes ORDER BY id"
-            ):
-                outcomes_by_req[r["request_id"]].append({
-                    "kind": r["outcome"],
-                    "service_day": r["target_day"],
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                    "effective_at_utc": to_utc_iso(parse_aware_ts(r["effective_at"] or r["recorded_at"])),
-                })
-            arrivals_by_bk = {
-                r["booking_id"]: {
-                    "occurred_at": parse_aware_ts(r["occurred_at"]).astimezone(LOCAL_TZ),
-                    "occurred_at_utc": to_utc_iso(parse_aware_ts(r["occurred_at"])),
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["written_at"])),
-                }
-                for r in conn.execute("SELECT booking_id, occurred_at, written_at FROM manager_events WHERE event='arrival'")
-            }
-            quants_by_req = defaultdict(list)
-            for r in conn.execute("SELECT request_id, kind, quantity, unit, recorded_at FROM cargo_quantities ORDER BY recorded_at, id"):
-                quants_by_req[r["request_id"]].append({
-                    "kind": r["kind"],
-                    "quantity": r["quantity"],
-                    "unit": r["unit"],
-                    "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
-                })
-            crew_dur_by_bk: dict[str, float] = defaultdict(float)
-            for r in conn.execute("SELECT booking_id, stage, worker_ids, start_at, end_at FROM crew_assignment_intervals WHERE planned=0"):
-                if r["stage"] == "buffer":
-                    continue
-                w = len(json.loads(r["worker_ids"]))
-                dur_min = (parse_aware_ts(r["end_at"]) - parse_aware_ts(r["start_at"])).total_seconds() / 60.0
-                if w > 0 and dur_min > 0:
-                    crew_dur_by_bk[r["booking_id"]] += dur_min * ((w / 4.0) ** 0.65)
-            requests = []
-            for r in conn.execute(
-                """SELECT id, requested_day, status, created_at, payload, booking_id, customer_id,
-                          vehicle_type, vehicle_format, cargo_type, quantity, quantity_unit
-                   FROM manager_requests ORDER BY requested_day, id"""
-            ):
-                payload = json.loads(r["payload"])
-                if payload.get("direction", "inbound") != "inbound":
-                    continue
-                rid = r["id"]
-                vtype = r["vehicle_type"] or payload.get("vehicle_type") or "container"
-                vfmt = r["vehicle_format"] or payload.get("vehicle_format") or ("truck_lorry" if vtype == "lorry" else "40ft")
-                cargo = r["cargo_type"] or (payload.get("load") or {}).get("cargo") or "loose"
-                fixed, work = ref_estimate(vfmt, cargo)
-                rec_ts = r["created_at"] or f"{r['requested_day']}T08:00:00+08:00"
-                sub_dt = parse_aware_ts(rec_ts).astimezone(LOCAL_TZ)
-                requests.append({
-                    "request_id": rid,
-                    "customer_id": r["customer_id"],
-                    "match_links": links_by_req.get(rid, []),
-                    "requested_day": r["requested_day"],
-                    "submitted_at_utc": to_utc_iso(sub_dt),
-                    "recorded_at_utc": to_utc_iso(sub_dt),
-                    "lead_days": max(0, (date.fromisoformat(r["requested_day"]) - sub_dt.date()).days),
-                    "vehicle_type": vtype,
-                    "vehicle_format": vfmt,
-                    "cargo_type": cargo,
-                    "arrival_preference": payload.get("arrival_preference", "not_sure"),
-                    "estimated_quantity": r["quantity"],
-                    "estimated_unit": r["quantity_unit"],
-                    "ref_hours": (fixed + work) / 60.0,
-                    "events": outcomes_by_req.get(rid, []),
-                    "arrival": arrivals_by_bk.get(r["booking_id"]) if r["booking_id"] else None,
-                    "quantities": quants_by_req.get(rid, []),
-                    "observed_4w_minutes": crew_dur_by_bk.get(r["booking_id"]) if r["booking_id"] else None,
-                })
-
+            for r in conn.execute("SELECT request_id, occurred_at, recorded_at FROM arrivals")
+        }
+        quants_by_req: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for r in conn.execute("SELECT * FROM cargo_quantities ORDER BY recorded_at, id"):
+            quants_by_req[r["request_id"]].append({
+                "kind": r["kind"],
+                "quantity": r["quantity"],
+                "unit": r["unit"],
+                "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
+            })
+        crew_dur_by_req: dict[str, float] = defaultdict(float)
+        for r in conn.execute("SELECT request_id, stage, worker_ids, start_at, end_at FROM crew_intervals"):
+            if r["stage"] == "buffer":
+                continue
+            w = len(json.loads(r["worker_ids"]))
+            dur_min = (parse_aware_ts(r["end_at"]) - parse_aware_ts(r["start_at"])).total_seconds() / 60.0
+            if w > 0 and dur_min > 0:
+                crew_dur_by_req[r["request_id"]] += dur_min * ((w / 4.0) ** 0.65)
+        requests = []
+        for r in conn.execute("SELECT * FROM requests ORDER BY submitted_at, id"):
+            if r["direction"] != "inbound":
+                continue
+            rid = r["id"]
+            fixed, work = ref_estimate(r["vehicle_format"], r["cargo_type"])
+            sub_dt = parse_aware_ts(r["submitted_at"]).astimezone(LOCAL_TZ)
+            requests.append({
+                "request_id": rid,
+                "customer_id": r["customer_id"],
+                "match_links": [],
+                "requested_day": r["requested_day"],
+                "submitted_at_utc": to_utc_iso(sub_dt),
+                "recorded_at_utc": to_utc_iso(parse_aware_ts(r["recorded_at"])),
+                "lead_days": max(0, (date.fromisoformat(r["requested_day"]) - sub_dt.date()).days),
+                "vehicle_type": r["vehicle_type"],
+                "vehicle_format": r["vehicle_format"],
+                "cargo_type": r["cargo_type"],
+                "arrival_preference": r["arrival_preference"],
+                "estimated_quantity": r["estimated_quantity"],
+                "estimated_unit": r["estimated_unit"],
+                "ref_hours": (fixed + work) / 60.0,
+                "events": events_by_req.get(rid, []),
+                "arrival": arrivals_by_req.get(rid),
+                "quantities": quants_by_req.get(rid, []),
+                "observed_4w_minutes": crew_dur_by_req.get(rid),
+            })
     return {
         "customers": customers,
         "preferences": preferences,

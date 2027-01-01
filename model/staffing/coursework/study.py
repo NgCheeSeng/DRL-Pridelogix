@@ -4,7 +4,7 @@ Library-first design (`AGENTS.md`):
 - Reuses `model.staffing.env.InboundStaffingEnv` (exact 43-feature `v4.two-phase.1` contract matching `Pridelogix-App`)
 - Reuses `model.staffing.agents` (`sb3-contrib` MaskablePPO & SB3-backed MaskableDoubleDQN)
 - Reuses `model.staffing.forecasting` (CatBoost multi-world panel) + `model.forecasting.models` (Conformal P90 backtest)
-- Reuses `pridelogix.backend.crew_scheduler.find_minimum_feasible_staff` (OR-Tools CP-SAT safeguard)
+- Reuses `model.staffing.simulation.crew_scheduler.find_minimum_feasible_staff` (OR-Tools CP-SAT safeguard)
 """
 from __future__ import annotations
 
@@ -38,9 +38,9 @@ from model.staffing.evaluation.study import closure_inputs
 from model.staffing.forecasting.models import metrics as forecast_metrics, predict, train_panels
 from model.staffing.forecasting.panel import panel
 from model.staffing.simulation.world import World
-from pridelogix.backend.crew_scheduler import ShiftJob, find_minimum_feasible_staff
-from pridelogix.backend.history.schema import file_sha256
-from pridelogix.backend.staffing_service import load_verified_transferred_ppo
+from model.staffing.simulation.crew_scheduler import ShiftJob, find_minimum_feasible_staff
+from pridelogix.history.schema import file_sha256
+from model.staffing.coursework.reference import load_frozen_reference
 
 from .worlds import load_coursework_world
 
@@ -288,11 +288,10 @@ def run_coursework_study(
     torch.set_num_threads(1)
     ds = Path(dataset_dir).resolve(strict=True)
     out = Path(out_dir).resolve()
-    if out.exists():
-        import shutil
-        shutil.rmtree(out)
     out.mkdir(parents=True, exist_ok=False)
     (out / "checkpoints").mkdir()
+
+    app_bundle = load_frozen_reference()
 
     print("[study] Loading training & validation worlds and fitting causal CatBoost forecaster...", flush=True)
     train_worlds, val_worlds, fc_models, catalog = _prepare_train_val_and_forecaster(ds, quick=quick)
@@ -312,6 +311,18 @@ def run_coursework_study(
 
     protocol = dict(
         contract=v4_contract(),
+        code={
+            source.relative_to(ROOT).as_posix(): sha(source)
+            for source in sorted([
+                *(ROOT / "model").rglob("*.py"),
+                *(ROOT / "pridelogix" / "history").glob("*.py"),
+                ROOT / "pridelogix" / "inbound.py",
+                ROOT / "pridelogix" / "pilot.py",
+                *sorted((ROOT / "config").glob("*.toml")),
+            ])
+        },
+        reference={"checkpoint_sha256": app_bundle["checkpoint_sha256"],
+                   "protocol_sha256": app_bundle["protocol_sha256"], "K": app_bundle["K"]},
         coursework_version="drl-pridelogix.coursework.1",
         dataset=str(ds),
         input_digest=sha(ds / "bundle.json"),
@@ -398,15 +409,9 @@ def run_coursework_study(
     selected_policies = {key: all_loaded[val["tag"]] for key, val in selected.items()}
 
     # Also load frozen Pridelogix-App V4 baseline PPO+ checkpoint for transparent comparison
-    try:
-        app_bundle = load_verified_transferred_ppo()
-        app_ppo_policy = app_bundle["policy"]
-        app_ppo_k = float(app_bundle["K"])
-        print(f"[study] Loaded frozen Pridelogix-App PPO+ reference ({app_bundle['checkpoint_sha256'][:12]}...)", flush=True)
-    except Exception as exc:
-        app_ppo_policy = None
-        app_ppo_k = k_val
-        print(f"[study] Warning: could not load frozen App PPO+: {exc}", flush=True)
+    app_ppo_policy = app_bundle["policy"]
+    app_ppo_k = float(app_bundle["K"])
+    print(f"[study] Loaded frozen Pridelogix-App PPO+ reference ({app_bundle['checkpoint_sha256'][:12]}...)", flush=True)
 
     # 1. ALL-5-SEEDS evaluation on held-out Normal & Delay-Storm worlds (Rubric #5 gold standard!)
     print("[eval] Running all-5-seeds held-out evaluation (Normal + Delay Storm)...", flush=True)
@@ -490,10 +495,9 @@ def run_coursework_study(
                 paired_rows.append(row_sg)
 
             # Frozen Pridelogix-App V4 PPO+ reference
-            if app_ppo_policy is not None:
-                tag_app = dict(scenario=cohort_name, seed=sd, policy="App-V4 PPO+ (Transferred)", forecast=True, safeguard=False, dispatch="priority", optimizer=13)
-                row_app, _ = _score_rollout(w, app_ppo_k, True, app_ppo_policy, tag_app)
-                paired_rows.append(row_app)
+            tag_app = dict(scenario=cohort_name, seed=sd, policy="App-V4 PPO+ (Transferred)", forecast=True, safeguard=False, dispatch="priority", optimizer=13)
+            row_app, _ = _score_rollout(w, app_ppo_k, True, app_ppo_policy, tag_app)
+            paired_rows.append(row_app)
 
     # 3. Single-factor ablations & Priority vs FCFS dispatch control on held-out normal worlds
     print("[eval] Running single-factor sensitivity & Priority vs FCFS dispatch control...", flush=True)
@@ -618,7 +622,7 @@ def run_coursework_study(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m model.staffing.coursework.study")
     parser.add_argument("--dataset", type=Path, default=ROOT / "data" / "synthetic" / "coursework-v4")
-    parser.add_argument("--out", type=Path, default=ROOT / "results" / "coursework-study")
+    parser.add_argument("--out", type=Path, required=True, help="New run directory")
     parser.add_argument("--importable", type=Path, default=ROOT / "data" / "importable_sqlite")
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--quick", action="store_true")

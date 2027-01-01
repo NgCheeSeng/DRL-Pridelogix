@@ -1,6 +1,4 @@
-"""Stage 3 tests: OR-Tools CP-SAT crew placement & safeguard, 6-worker dynamic reallocation,
-2-open-day deadlines, two-tier reserve billing, forecast-to-staffing CP-SAT integration,
-StaffingEnv Gymnasium checker, bidirectional checkpoint rejection, and smoke study replay."""
+"""Research tests for CP-SAT safeguards, crew progress, outlook, and the frozen policy."""
 from __future__ import annotations
 
 import shutil
@@ -10,10 +8,10 @@ from datetime import date, datetime
 from pathlib import Path
 
 from model.forecasting.outlook import build_seven_day_outlook
-from model.staffing.config import MYT
+from model.staffing.config import MYT, ROOT
 from model.staffing.features import OBS_NAMES
 from model.staffing.policy import inspect_checkpoint_archive, load_policy_bundle
-from pridelogix.backend.crew_scheduler import (
+from model.staffing.simulation.crew_scheduler import (
     ActiveStageState,
     ShiftJob,
     WorkerSpec,
@@ -21,10 +19,9 @@ from pridelogix.backend.crew_scheduler import (
     make_outlook_feasibility_callback,
     solve_shift_schedule,
 )
-from pridelogix.backend.history.schema import REPO_ROOT
-from pridelogix.backend.staffing_service import evaluate_staffing_decision, load_verified_transferred_ppo
-from pridelogix.pilot import due_at, weighted_hours
-from website_deployment.simulation_rules import SimulationRules
+from model.staffing.coursework.reference import load_frozen_reference
+from pridelogix.pilot import due_at, staffing_range, weighted_hours
+from pridelogix.calendar import SimulationRules
 
 
 class Stage3StaffingCPSATAndStudyTests(unittest.TestCase):
@@ -48,34 +45,22 @@ class Stage3StaffingCPSATAndStudyTests(unittest.TestCase):
             ShiftJob("C1", "container", "40ft", "loose", 0, 600, 10.0, 180.0, 60.0),
             ShiftJob("C2", "container", "40ft", "loose", 0, 600, 10.0, 180.0, 60.0),
         ]
-        keep5 = evaluate_staffing_decision(
-            day=date(2026, 12, 21), phase="COMMIT", cap=7, jobs=easy,
-            raw_model_recommendation=5, policy_source="PPO+",
-        )
-        self.assertEqual(keep5["applied_total_workers"], 5)
-        self.assertFalse(keep5["safeguard"]["intervened"])
-        self.assertTrue(keep5["safeguard"]["feasible"])
+        keep5 = find_minimum_feasible_staff(easy, proposed_count=5, min_count=2, max_count=7)
+        self.assertEqual(keep5["applied_count"], 5)
+        self.assertFalse(keep5["intervened"])
+        self.assertTrue(keep5["verified"])
 
-        # Case 2: Five misses 540 deadline while 6 & 7 both fit -> apply 6, record 5 as raw recommendation!
-        bump6 = evaluate_staffing_decision(
-            day=date(2026, 12, 21), phase="COMMIT", cap=7, jobs=[j1, j2],
-            raw_model_recommendation=5, policy_source="PPO+",
-        )
-        self.assertEqual(bump6["raw_recommendation"], 5)
-        self.assertEqual(bump6["applied_total_workers"], 6)
-        self.assertTrue(bump6["safeguard"]["intervened"])
-        self.assertEqual(bump6["safeguard"]["added_workers"], 1)
-        self.assertEqual(bump6["safeguard"]["lower_count_failures"][0]["headcount"], 5)
+        bump6 = find_minimum_feasible_staff([j1, j2], proposed_count=5, min_count=2, max_count=7)
+        self.assertEqual(bump6["applied_count"], 6)
+        self.assertTrue(bump6["intervened"])
+        self.assertEqual(bump6["added_workers"], 1)
+        self.assertEqual(bump6["lower_count_failures"][0]["headcount"], 5)
 
-        # Case 3: Six would work, but manager override caps shift at 5 -> respect 5 and flag risk!
-        ov5 = evaluate_staffing_decision(
-            day=date(2026, 12, 21), phase="COMMIT", cap=7, jobs=[j1, j2],
-            raw_model_recommendation=5, policy_source="PPO+",
-            pinned_override=5, override_reason="Manager cap test",
+        override = find_minimum_feasible_staff(
+            [j1, j2], proposed_count=5, min_count=2, max_count=7, pinned_override=5,
         )
-        self.assertEqual(ov5["applied_total_workers"], 5)
-        self.assertTrue(ov5["override"]["active"])
-        self.assertFalse(ov5["safeguard"]["feasible"])
+        self.assertEqual(override["applied_count"], 5)
+        self.assertFalse(override["feasible"])
 
         # Case 4: Single-bay conflict (3 huge containers needing 400m each before 300m deadline -> impossible even at 10 workers!)
         impossible_bay = [
@@ -108,13 +93,7 @@ class Stage3StaffingCPSATAndStudyTests(unittest.TestCase):
         self.assertAlmostEqual(weighted_hours(10, 4, 3), 100.0)
 
         # Unbooked reserve pool (0) permits zero reserve calls
-        unbooked = evaluate_staffing_decision(
-            day=date(2026, 12, 21), phase="REVISE", cap=8, jobs=[],
-            attending=4, offered=3, reserve_pool=0,
-        )
-        self.assertEqual(unbooked["legal_range"]["max"], 0)
-        self.assertEqual(unbooked["reserves_called"], 0)
-        self.assertIn("unbooked_reserve_pool", unbooked["binding_constraints"])
+        self.assertEqual(staffing_range(cap=8, attending=4, offered=3, pool=0), (0, 0, False))
 
     def test_six_worker_dynamic_crew_reallocation_preserves_prior_rate_and_is_idempotent(self):
         # Container B starts unloading at 12:30 (270 min from 08:00) with 4 workers (W01..W04)
@@ -196,32 +175,25 @@ class Stage3StaffingCPSATAndStudyTests(unittest.TestCase):
         self.assertTrue(seven_bay["days"][0]["bay_conflict"])
         self.assertEqual(seven_bay["days"][0]["shortfall"], 0)
 
-    def test_hotplug_ppo_and_dqn_bundle_verification_and_tamper_rejection(self):
+    def test_frozen_bundle_inference_and_digest_rejection(self):
         # 1. Built-in Pridelogix-App parity bundle loads cleanly
-        bundle = load_verified_transferred_ppo()
+        bundle = load_frozen_reference()
         self.assertEqual(
             bundle["checkpoint_sha256"],
             "c1cbe43a6a1758a7ef8f7f6515ac942e477eaef4374be4713577dd84ac76dbce",
         )
         self.assertEqual(bundle["algorithm"], "ppo")
 
-        # 2. Coursework 10-world hot-plug bundle loads both MaskablePPO and MaskableDoubleDQN cleanly
-        cw_dir = REPO_ROOT / "model" / "artifacts" / "coursework-models"
         sample_obs = dict.fromkeys(OBS_NAMES, 0.0)
         sample_obs.update(cap=8.0, limit=8.0, hours=10.0, oldest_slack=2880.0, remaining_days=15.0)
-        for selector, expected_algo in (("ppo-1", "ppo"), ("dqn-1", "dqn")):
-            loaded = load_policy_bundle(cw_dir, selector=selector)
-            self.assertEqual(loaded["algorithm"], expected_algo)
-            act = loaded["choose"](loaded["policy"], sample_obs, 2, 8)
-            self.assertGreaterEqual(act, 2)
-            self.assertLessEqual(act, 8)
-            meta = inspect_checkpoint_archive(cw_dir / loaded["checkpoint_file"])
-            self.assertEqual(meta["algorithm"], expected_algo)
-            self.assertEqual(meta["obs_dim"], 43)
+        action = bundle["choose"](bundle["policy"], sample_obs, 2, 8)
+        self.assertIn(action, range(2, 9))
+        meta = inspect_checkpoint_archive(Path(bundle["bundle_dir"]) / bundle["checkpoint_file"])
+        self.assertEqual((meta["algorithm"], meta["obs_dim"]), ("ppo", 43))
 
         # 3. Tampered checkpoint rejected by SHA-256 digest check
         tampered_dir = self.root / "tampered_bundle"
-        shutil.copytree(REPO_ROOT / "model" / "artifacts" / "ppo-plus", tampered_dir)
+        shutil.copytree(ROOT / "model" / "artifacts" / "ppo-plus", tampered_dir)
         with (tampered_dir / "checkpoints" / "ppo-on-13.zip").open("ab") as fh:
             fh.write(b"CORRUPT")
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
