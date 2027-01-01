@@ -69,31 +69,55 @@ Trained on **10 disjoint synthetic worlds** (**8 normal + 2 delay-enriched**, 20
 
 ## 3. Quickstart & One-Command Reproducible Evaluation
 
-Requires **Python 3.12** (Windows PowerShell shown; Linux/macOS use `.venv/bin/python`).
+Use Windows PowerShell with Python 3.12 from the project root. A fresh Git clone needs to generate the 38 synthetic worlds and 12 SQLite histories. The preparation block reuses existing data directories.
+
+### Prepare the inputs
 
 ```powershell
-# 1. Setup isolated Python 3.12 environment
 py -3.12 -m venv .venv
 $py = '.\.venv\Scripts\python.exe'
 & $py -m pip install -r requirements-dev.txt
 & $py -m pip check
 
-# 2. Verify all SHA-256 digests, replay held-out worlds bit-for-bit, validate 12 SQLites & regenerate figures
-& $py -B evaluate.py
+$worlds = 'data\synthetic\coursework-v4'
+$histories = 'data\importable_sqlite'
 
-# 3. Run core DRL & governance verification suite (45 tests across 8 modules: Gymnasium, causality, physics, CP-SAT, hot-plug DRL, backup/restore)
-& $py -B -m unittest discover -s tests -v
+if (-not (Test-Path -LiteralPath $worlds)) {
+    & $py -B -m model.staffing.coursework.worlds --out $worlds
+}
+if (-not (Test-Path -LiteralPath "$worlds\bundle.json" -PathType Leaf)) {
+    throw "Missing $worlds\bundle.json"
+}
+if (-not (Test-Path -LiteralPath $histories)) {
+    & $py -B -m model.staffing.coursework.sqlite_export --dataset $worlds --out $histories
+}
+if (-not (Test-Path -LiteralPath "$histories\manifest.json" -PathType Leaf)) {
+    throw "Missing $histories\manifest.json"
+}
 ```
 
-### Reproduce Full Training From Scratch (38 Worlds + 12 Importable SQLites + 20 Checkpoints)
+If you already installed the dependencies and generated the inputs, set `$py`, `$worlds`, and `$histories` as shown above and continue with training.
+
+### Reproduce full training from scratch
+
+The trainer requires a new output directory for every run. The checkout already contains the published tables in `results/coursework-study`. The command below chooses a unique run path for the 20 fits.
 
 ```powershell
-$py = '.\.venv\Scripts\python.exe'
-$env:OMP_NUM_THREADS = '1'; $env:OPENBLAS_NUM_THREADS = '1'
-& $py -B -m model.staffing.coursework.worlds --out data\synthetic\coursework-v4 --overwrite
-& $py -B -m model.staffing.coursework.sqlite_export --dataset data\synthetic\coursework-v4 --out data\importable_sqlite
-& $py -B -u -m model.staffing.coursework.study --dataset data\synthetic\coursework-v4 --out results\coursework-study --importable data\importable_sqlite --workers 8
-& $py -B evaluate.py
+$env:OMP_NUM_THREADS = '1'
+$env:OPENBLAS_NUM_THREADS = '1'
+$run = Join-Path 'results' ('replication-' + [guid]::NewGuid().ToString('N'))
+& $py -B -u -m model.staffing.coursework.study --dataset $worlds --out $run --importable $histories --workers 8
+if ($LASTEXITCODE -ne 0) { throw "Training failed for $run" }
+```
+
+### Verify the completed run
+
+Pass the same `$run` to the evaluator. To verify an archived run, set `$run` to the extracted run directory containing the checkpoints and checksums. A full run verifies 40 held-out replays. The evaluator validates the SQLite histories and writes the refreshed figures and tables into the run directory.
+
+```powershell
+& $py -B evaluate.py --run $run --dataset $worlds --importable $histories
+if ($LASTEXITCODE -ne 0) { throw "Evaluation failed for $run" }
+& $py -B -m unittest discover -s tests -v
 ```
 
 ---
