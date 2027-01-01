@@ -1,4 +1,4 @@
-"""Reproducible held-out evaluation, integrity verification, and figure generator for DRL-Pridelogix.
+"""Reproducible held-out evaluation, integrity checking, and reporting for DRL-Pridelogix.
 
 Usage:
     python evaluate.py --run PATH --dataset PATH --importable PATH
@@ -83,8 +83,8 @@ def verify_checksums(run_dir: Path) -> int:
     return checked
 
 
-def replay_verify_heldout(run_dir: Path, dataset: Path | None = None) -> int:
-    """Check breaches, hours, return and legal actions for Normal and Delay Storm."""
+def replay_verify_heldout(run_dir: Path, dataset: Path | None = None) -> tuple[int, bool]:
+    """Return the number of matching replays and whether the dataset digest matches."""
     protocol = read(run_dir / "protocol.json")
     manifest = read(run_dir / "manifest.json")
     # The recorded path is provenance. A relocated coursework archive has its own worlds.
@@ -100,8 +100,7 @@ def replay_verify_heldout(run_dir: Path, dataset: Path | None = None) -> int:
     catalog = read(ds / "bundle.json")
     if catalog["config"] != protocol["config"] or catalog["warehouse"] != protocol["warehouse"]:
         raise ValueError("Dataset configuration differs from the frozen study protocol")
-    if file_sha256(ds / "bundle.json") != protocol["input_digest"]:
-        print("[verify] Dataset digest differs from the original. Checking world manifests and replay KPIs.")
+    dataset_digest_matches = file_sha256(ds / "bundle.json") == protocol["input_digest"]
     k_val = float(protocol["K"])
     quick = bool(protocol.get("quick", False))
     splits = protocol["config"]["splits"]
@@ -143,7 +142,7 @@ def replay_verify_heldout(run_dir: Path, dataset: Path | None = None) -> int:
                 ):
                     raise ValueError(f"Deterministic replay mismatch on {cohort}/{sd}/{pname}")
                 checks += 1
-    return checks
+    return checks, dataset_digest_matches
 
 
 def generate_figures(run_dir: Path, fig_dir: Path) -> list[Path]:
@@ -455,7 +454,12 @@ def generate_figures(run_dir: Path, fig_dir: Path) -> list[Path]:
     return generated
 
 
-def format_markdown_report(run_dir: Path) -> str:
+def _mean_and_sd(mean: float, sd: float, decimals: int) -> str:
+    value = f"{mean:,.{decimals}f}"
+    return f"{value} ± {sd:,.{decimals}f}" if np.isfinite(sd) else value
+
+
+def format_markdown_report(run_dir: Path, verification: list[str]) -> str:
     agg = pd.read_csv(run_dir / "paired_aggregate.csv")
     ms = pd.read_csv(run_dir / "multiseed_summary.csv")
     disp = pd.read_csv(run_dir / "dispatch_fcfs_vs_priority.csv")
@@ -464,15 +468,54 @@ def format_markdown_report(run_dir: Path) -> str:
     ab = pd.read_csv(ab_path) if ab_path.is_file() and ab_path.stat().st_size > 10 else pd.DataFrame()
     proto = read(run_dir / "protocol.json")
     manifest = read(run_dir / "manifest.json")
+    candidates = manifest["candidates"]
+    normal_seeds = proto["config"]["splits"]["evaluation"]
+    if proto["quick"]:
+        normal_seeds = normal_seeds[:1]
+    summary_file = run_dir / "run_summary.json"
+    summary = read(summary_file) if summary_file.is_file() else {}
+    versions = ", ".join(f"{name} {version}" for name, version in sorted(proto["versions"].items()))
+    training_seeds = ", ".join(map(str, proto["seeds"]))
+    elapsed = summary.get("elapsed_seconds")
 
     lines = [
-        "# DRL-Pridelogix Verified Evaluation Tables",
+        "# PrideLogix coursework evaluation",
         "",
-        f"- **Contract**: `{proto['contract']['id']}` (43 causal features, `0..limit` legal mask, `gamma = 1.0`, `K = {proto['K']:,.2f}`)",
-        f"- **Training Data**: {proto['training_world_count']} disjoint worlds (8 normal + 2 delay-enriched), `{proto['steps']:,}` transitions × 5 seeds (`{proto['seeds']}`) × 4 configs = 20 checkpoints",
-        f"- **Selected Checkpoints**: `{ {k: v['tag'] for k, v in manifest['selected'].items()} }`",
+        f"Run `{run_dir.name}` · {'Smoke study' if proto['quick'] else 'Full study'}",
         "",
-        "## 1. All-5-Seeds Held-Out Summary (Mean ± SD Across 5 Independent Training Seeds)",
+        "## Verification",
+        "",
+        *verification,
+        "",
+        "## Training protocol",
+        "",
+        f"- Contract `{proto['contract']['id']}` uses {len(proto['contract']['features'])} causal features, "
+        f"legal actions `{proto['contract']['mask']}`, γ = {proto['settings']['gamma']}, and K = {proto['K']:,.2f}.",
+        f"- {len(candidates)} fits across seeds {training_seeds}, with {proto['steps']:,} configured transitions per fit.",
+        f"- {proto['training_world_count']} training worlds and {len(proto['validation_worlds'])} validation worlds.",
+        f"- Recorded scenario bundle SHA-256 `{proto['input_digest']}`.",
+        f"- Training used Python {proto['python']} and {proto['workers']} {proto['device'].upper()} workers.",
+    ]
+    if elapsed is not None:
+        lines.append(f"- Study training and evaluation took {elapsed:,.1f} seconds.")
+    lines += [
+        f"- The training environment used {versions}.",
+        "",
+        "### Validation-selected checkpoints",
+        "",
+        "| Selector | Checkpoint | Training seed | Validation breaches |",
+        "| --- | --- | ---: | ---: |",
+    ]
+    for selector, entry in manifest["selected"].items():
+        breaches = sum(row["breaches"] for row in entry["validation"])
+        lines.append(f"| {selector} | {entry['tag']} | {entry['optimizer']} | {breaches} |")
+
+    lines += [
+        "",
+        "## 1. Held-out results across training seeds",
+        "",
+        "Tables show means and standard deviations where available. Weighted hours include the reserve premium. "
+        "The study uses synthetic demand and one active unloading bay.",
         "",
         "| Cohort | Algorithm | Forecast | 48h Breaches | Compliance (%) | Weighted Staff-Hours | Mean C6 Cost | Hard Violations |",
         "| --- | --- | :---: | ---: | ---: | ---: | ---: | ---: |",
@@ -480,15 +523,17 @@ def format_markdown_report(run_dir: Path) -> str:
     for _, r in ms.iterrows():
         lines.append(
             f"| {r['cohort']} | {r['policy']} | {'On' if r['forecast'] else 'Off'} | "
-            f"{r['breaches_mean']:.2f} ± {r['breaches_std']:.2f} | "
-            f"{r['compliance_mean']*100:.2f} ± {r['compliance_std']*100:.2f} | "
-            f"{r['weighted_mean']:,.1f} ± {r['weighted_std']:,.1f} | "
-            f"{r['C6_mean']:,.1f} ± {r['C6_std']:,.1f} | {r['hard_violations_mean']:.0f} |"
+            f"{_mean_and_sd(r['breaches_mean'], r['breaches_std'], 2)} | "
+            f"{_mean_and_sd(r['compliance_mean'] * 100, r['compliance_std'] * 100, 2)} | "
+            f"{_mean_and_sd(r['weighted_mean'], r['weighted_std'], 1)} | "
+            f"{_mean_and_sd(r['C6_mean'], r['C6_std'], 1)} | {r['hard_violations_mean']:.0f} |"
         )
 
     lines += [
         "",
-        "## 2. Held-Out Normal Evaluation (5 Unseen Worlds: 24301–24305, Mean ± SD)",
+        "## 2. Held-out normal scenarios",
+        "",
+        f"Scenario seeds {', '.join(map(str, normal_seeds))}.",
         "",
         "| Policy | 48h Breaches | Compliance (%) | Weighted Staff-Hours | Mean Lorry Turnaround (m) | Same-Day (%) | Mean C6 | Hard Viol. |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -496,16 +541,18 @@ def format_markdown_report(run_dir: Path) -> str:
     norm = agg[agg["scenario"] == "normal"].sort_values(["breaches_mean", "weighted_mean"])
     for _, r in norm.iterrows():
         lines.append(
-            f"| {r['policy']} | {r['breaches_mean']:.2f} ± {r['breaches_std']:.2f} | "
-            f"{r['compliance_mean']*100:.2f} ± {r['compliance_std']*100:.2f} | "
-            f"{r['weighted_mean']:,.1f} ± {r['weighted_std']:,.1f} | "
-            f"{r['turnaround_mean']:.1f} ± {r['turnaround_std']:.1f} | "
+            f"| {r['policy']} | {_mean_and_sd(r['breaches_mean'], r['breaches_std'], 2)} | "
+            f"{_mean_and_sd(r['compliance_mean'] * 100, r['compliance_std'] * 100, 2)} | "
+            f"{_mean_and_sd(r['weighted_mean'], r['weighted_std'], 1)} | "
+            f"{_mean_and_sd(r['turnaround_mean'], r['turnaround_std'], 1)} | "
             f"{r['same_day_mean']*100:.1f} | {r['C6_mean']:,.1f} | {r['hard_violations_mean']:.0f} |"
         )
 
     lines += [
         "",
-        "## 3. Escalating Delay & Demand Stress Regimes (Mean 48h Breaches / Compliance %)",
+        "## 3. Delay and demand stress tests",
+        "",
+        "Each cell shows mean 48-hour breaches and the share of containers completed within the deadline.",
         "",
         "| Policy | Normal | Delay Storm (28% customs + late gates) | Overload 1.6× | Overload 2.0× | Compound Shock (1.6× + delays + absences) |",
         "| --- | ---: | ---: | ---: | ---: | ---: |",
@@ -530,7 +577,7 @@ def format_markdown_report(run_dir: Path) -> str:
     if not ab.empty:
         lines += [
             "",
-            "## 4. Controlled Single-Factor Sensitivity (Mean 48h Breaches Across 5 Worlds)",
+            "## 4. Single-factor sensitivity",
             "",
             "| Scenario | Fixed-4 | Booking | Forecast | DoubleDQN+ | PPO+ | Maximum |",
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -543,7 +590,7 @@ def format_markdown_report(run_dir: Path) -> str:
 
     lines += [
         "",
-        "## 5. Dispatch Control: Priority vs. FCFS (5 Held-Out Normal Worlds)",
+        "## 5. Dispatch comparison",
         "",
         "| Staffing Policy | Dispatch Rule | Mean 48h Breaches | Mean Lorry Turnaround (min) | Same-Day (%) | Mean C6 |",
         "| --- | --- | ---: | ---: | ---: | ---: |",
@@ -556,7 +603,9 @@ def format_markdown_report(run_dir: Path) -> str:
 
     lines += [
         "",
-        "## 6. Monthly Demand Forecasting Backtest (Warehouse Arrival Target)",
+        "## 6. Monthly demand forecasting",
+        "",
+        "The policy uses direct CatBoost forecasts. The rolling conformal tables below evaluate calibration separately on exported SQLite histories.",
         "",
         "| Split | Model | RMSE (hours) | P10 Loss | P50 Loss | P90 Loss | P90 Coverage (%) |",
         "| --- | --- | ---: | ---: | ---: | ---: | ---: |",
@@ -568,14 +617,17 @@ def format_markdown_report(run_dir: Path) -> str:
             f"{r['pinball50']:.2f} | {r['pinball90']:.2f} | {r['coverage']*100:.1f} |"
         )
 
-    # Append causal conformal calibration results if present
-    bt_csv = run_dir / "conformal_backtest" / "normal_train_01" / "comparison_metrics.csv"
-    if bt_csv.is_file():
+    backtests = run_dir / "conformal_backtest"
+    for bt_csv in sorted(backtests.glob("*/comparison_metrics.csv")):
         bt = pd.read_csv(bt_csv)
         bt_wh = bt[(bt["segment"] == "warehouse") & (bt["target"] == "arrival") & (bt["split"] == "chronological_validation")]
+        if bt_wh.empty:
+            continue
         lines += [
             "",
-            "### Causal Conformal P90 Calibration Backtest (24-Month Importable SQLite)",
+            f"### Rolling conformal P90 for `{bt_csv.parent.name}`",
+            "",
+            f"Warehouse arrival workload over {int(bt_wh['n'].max())} scored months.",
             "",
             "| Model | RMSE (hours) | P90 Coverage (%) | Interval Width (h) | Missed Peaks | False Alarms |",
             "| --- | ---: | ---: | ---: | ---: | ---: |",
@@ -662,31 +714,47 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--export must be a new .zip path")
 
     run_dir = args.run.resolve(strict=True)
-    n_sums = verify_checksums(run_dir)
-    print(f"[verify] Verified {n_sums} SHA-256 checksums in {run_dir}")
-
-    if not args.skip_replay:
-        n_rep = replay_verify_heldout(run_dir, args.dataset)
-        print(f"[verify] Matched {n_rep} Normal and Delay Storm rollouts on breaches, staff-hours and return (0 rejected actions)")
+    verification = [f"- Verified {verify_checksums(run_dir)} SHA-256 checksums against the run manifest."]
+    if args.skip_replay:
+        verification.append("- Held-out checkpoint replays skipped by `--skip-replay`.")
+    else:
+        n_rep, digest_matches = replay_verify_heldout(run_dir, args.dataset)
+        verification.append(
+            f"- Matched {n_rep} normal and delay-storm rollouts on 48-hour breaches, staffing hours, "
+            "and reward. Replays produced zero rejected actions."
+        )
+        if not digest_matches:
+            verification.append(
+                "- The regenerated bundle digest differs from the recorded digest. "
+                "Loaded world manifests and replay results matched their checks."
+            )
 
     # Verify frozen Pridelogix-App drop-in reference bundle
     app_bundle = load_frozen_reference()
-    print(f"[verify] Frozen Pridelogix-App PPO+ drop-in reference valid: {app_bundle['checkpoint_sha256'][:16]}... (contract={app_bundle['contract_id']})")
+    verification.append(
+        f"- Verified the frozen app PPO+ reference for contract `{app_bundle['contract_id']}` "
+        f"with checkpoint SHA-256 `{app_bundle['checkpoint_sha256']}`."
+    )
 
     histories = args.importable or ROOT / "data" / "importable_sqlite"
     if args.importable is not None or args.export is not None or histories.is_dir():
         history_count = verify_importable_histories(histories)
-        print(f"[verify] Validated {history_count} PrideLogix importable SQLite files against the manifest (0 errors)")
+        verification.append(f"- Validated {history_count} importable SQLite histories against their manifest.")
+    else:
+        verification.append("- SQLite validation skipped. The default history directory was unavailable.")
 
     figs = generate_figures(run_dir, run_dir / "figures")
-    print(f"[figures] Generated {len(figs)} publication figures in {run_dir / 'figures'}")
-
-    md = format_markdown_report(run_dir)
-    (run_dir / "evaluation_tables.md").write_text(md, encoding="utf-8")
-    print("\n" + md)
+    verification.append(f"- Generated {len(figs)} figures in the run's `figures/` directory.")
     if args.export is not None:
         export_selected(run_dir, args.export)
-        print(f"[export] Wrote {args.export} ({file_sha256(args.export)})")
+        verification.append(f"- Exported `{args.export.name}` with SHA-256 `{file_sha256(args.export)}`.")
+
+    markdown = format_markdown_report(run_dir, verification)
+    (run_dir / "evaluation_tables.md").write_text(markdown, encoding="utf-8")
+    report_path = ROOT / "docs" / f"pridelogix-evaluation-{run_dir.name}.md"
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(markdown, encoding="utf-8")
+    print(f"[report] {report_path}")
     return 0
 
 

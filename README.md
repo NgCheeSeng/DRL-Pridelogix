@@ -2,9 +2,9 @@
 
 **XMUM Deep Reinforcement Learning Coursework Submission (`XMUM.OAA - 100/2/8-V3.0`) · Team: `DRL-Pridelogix`**
 
-A reproducible, library-first Deep Reinforcement Learning (DRL) framework and interactive visual manager workspace for **two-phase sequential inbound manpower scheduling** at a single-bay logistics warehouse (**PrideLogix**, Malaysia).
+A reproducible Deep Reinforcement Learning (DRL) study of two-phase inbound manpower scheduling at PrideLogix’s single-bay warehouse in Malaysia. The [separate Windows app](https://github.com/NgCheeSeng/Pridelogix-App) provides the manager workspace.
 
-- **Complete Rubric Submission Package:** [`submission/DRL-Pridelogix/`](submission/DRL-Pridelogix/README.md) (native Word `.docx` + print-verified PDF technical report + Appendices A & B, 5-page CVPR/NeurIPS visual poster, 300-DPI figures, verified checkpoints, and importable demo SQLite files)
+- [Full clean-clone evaluation](docs/pridelogix-evaluation-replication-f4154ad88a2644ffa35e9e8e7d88725f.md)
 - **Verified Evaluation Tables:** [`results/coursework-study/evaluation_tables.md`](results/coursework-study/evaluation_tables.md)
 - **Internal Team Technical Discussion:** [`docs/`](docs/coursework-study-report.md) (includes archived iteration plans in [`docs/archived/plans/`](docs/archived/plans/README.md))
 
@@ -112,7 +112,7 @@ if ($LASTEXITCODE -ne 0) { throw "Training failed for $run" }
 
 ### Verify the completed run
 
-Pass the same `$run` to the evaluator. To verify an archived run, set `$run` to the extracted run directory containing the checkpoints and checksums. A full run verifies 40 held-out replays. The evaluator validates the SQLite histories and writes the refreshed figures and tables into the run directory.
+Pass the same `$run` to the evaluator. To verify an archived run, set `$run` to the extracted run directory containing the checkpoints and checksums. A full run checks 40 held-out replays. The evaluator prints the report path after writing the detailed checks and tables to `docs/pridelogix-evaluation-<run-name>.md`. The run directory keeps its figures and a copy of the Markdown report.
 
 ```powershell
 & $py -B evaluate.py --run $run --dataset $worlds --importable $histories
@@ -122,21 +122,9 @@ if ($LASTEXITCODE -ne 0) { throw "Evaluation failed for $run" }
 
 ---
 
-## 4. Visual Manager Workspace & Hot-Plug DRL Demo
+## 4. Windows application and demo
 
-The full redesigned **PrideLogix Visual Manager Workspace** (synced with `Pridelogix-App` commits `84f15e8` & `4cef6d6`: weekly Shift Work calendar, compact Roster & Staffing, 2-week PPO+/DQN+ + 24-month Advance Planning, 3-tab Client Analysis, and Operations Settings with **Hot-Plug DRL Model Upload**, **Future-Arrival Archive Guard**, and **One-Click Online Database Backup & Restore**) runs directly from this repo:
-
-```powershell
-$py = '.\.venv\Scripts\python.exe'
-# Verify built-in Pridelogix-App PPO+ parity & OR-Tools CP-SAT solver
-& $py -B -m pridelogix.backend.packaging.launcher --check-inference
-
-# Launch the interactive visual manager workspace with a normal or delay-storm operations log
-$profile = Join-Path $env:LOCALAPPDATA ("PrideLogix-Demo-" + [guid]::NewGuid().ToString("N"))
-& $py -B -m pridelogix.backend.packaging.launcher --data-dir $profile --import-history data\importable_sqlite\demo_delay_storm_24401.sqlite
-```
-
-Inside **Operations Settings → DRL staffing model (Hot-Plug)** (in either this workspace or standalone `Pridelogix-App`), you can drag-and-drop any verified checkpoint from `model/artifacts/coursework-models/checkpoints/` (`ppo-on-15.zip`, `dqn-on-14.zip`, `ppo-off-11.zip`, `dqn-off-15.zip`) to hot-swap between `PPO+` and `DQN+` live without restarting. *(All 12 `.sqlite` files in `data/importable_sqlite/` also import directly into standalone `Pridelogix-App`.)*
+Use the [inbound console guide](docs/pridelogix-inbound-console.md) to run the standalone Windows app with synthetic histories. The [integration guide](docs/pridelogix-integration.md) explains SQLite import and policy export. The [manager backend guide](docs/pridelogix-manager-backend.md) points to the application’s operating instructions.
 
 ---
 
@@ -151,20 +139,18 @@ DRL-Pridelogix/
 │   └── {synthetic,training,forecasting}.toml
 ├── model/
 │   ├── artifacts/
-│   │   ├── ppo-plus/                  # Built-in drop-in reference matching Pridelogix-App (ppo-on-13.zip)
-│   │   └── coursework-models/         # Ready-to-hot-plug 10-world checkpoints (ppo-on-15, dqn-on-14, off)
+│   │   └── ppo-plus/                  # Frozen Pridelogix-App reference (ppo-on-13.zip)
 │   ├── staffing/                      # Unified 43-feature DRL domain (env, agents, baselines, policy, data,
 │   │   │                              # simulation, evaluation, forecasting, coursework)
 │   └── forecasting/                   # Live causal outlook (synced with Pridelogix-App) + Conformal P90 backtest
-├── pridelogix/ & website_deployment/  # Synced Pridelogix-App backend, OR-Tools CP-SAT & redesigned React UI
+├── pridelogix/                        # Research warehouse rules, crew solver, and offline history validation
 ├── database/templates/                # Blank PrideLogix operations-log template (.sqlite)
 ├── data/
 │   ├── synthetic/coursework-v4/       # 38 immutable SQLite+CSV worlds (gitignored; regenerated via worlds.py)
 │   └── importable_sqlite/             # 12 validated pridelogix.history.1 .sqlite logs (10 training + 2 stress)
-├── results/coursework-study/          # 20 trained checkpoints, manifests, CSVs, SHA256SUMS.txt & 6 figures
-├── submission/DRL-Pridelogix/         # Complete XMUM.OAA - 100/2/8-V3.0 rubric deliverables (.docx/.pdf report, 5-page poster, figures, artifacts)
-├── docs/                              # Internal team technical notes, study report, discussion deck & archived plans (01–12)
-└── tests/                             # 45 automated core DRL, causality, physics, CP-SAT, hot-plug & backup/restore tests (8 modules)
+├── results/coursework-study/          # Published benchmark tables and figures
+├── docs/                              # Evaluation reports, application guides, discussion deck, and archived plans
+└── tests/                             # Research, simulation, forecasting, and history validation tests
 ```
 
 ## 6. Data Privacy & Limitations (Malaysia PDPA 2010)

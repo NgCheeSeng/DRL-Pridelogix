@@ -1,5 +1,7 @@
 # PrideLogix Inbound Staffing — Verified Expanded Coursework Study Report
 
+This document records the original benchmark. See the [clean-clone evaluation](pridelogix-evaluation-replication-f4154ad88a2644ffa35e9e8e7d88725f.md) for the reproduced study and the [Quickstart](../README.md#3-quickstart--one-command-reproducible-evaluation) for the current verification command.
+
 **Team:** `DRL-Pridelogix` · **Contract:** `v4.two-phase.1` (43 causal features, `0..limit` legal mask, $\gamma = 1.0$) · **Training Cost Scale:** $K = 300{,}265.34$
 
 ## 1. Study Provenance & Verification
